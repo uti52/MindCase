@@ -1,36 +1,47 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show Offset;
+
 import 'package:app/data/case_data.dart';
 import 'package:flutter/foundation.dart';
 
 class ChatMsg {
   ChatMsg(this.name, this.text);
-  final String name, text;
+
+  final String name;
+  final String text;
 }
 
 class Result {
   Result(this.suspectPts, this.motifPts, this.evidencePts, this.hit, this.bad);
-  final int suspectPts, motifPts, evidencePts, hit, bad;
+
+  final int suspectPts;
+  final int motifPts;
+  final int evidencePts;
+  final int hit;
+  final int bad;
+
   int get total => suspectPts + motifPts + evidencePts;
 }
 
-/// Instance global yang dipakai semua layar.
+/// Instance global yang digunakan oleh seluruh layar.
 final game = GameState();
 
-/// State permainan untuk kasus yang sedang dimainkan ([current]) dan progres
-/// antarkasus ([best], [solvedIds]). Untuk multiplayer sungguhan, ganti
-/// createRoom, joinRoom, _bot, dan send dengan Firebase Firestore atau WebSocket.
 class GameState extends ChangeNotifier {
   String name = 'Detektif';
   String room = '';
+
   bool get multiplayer => room.isNotEmpty;
 
   CaseFile current = allCases.first;
+
+  // Progres antarkasus.
   final Map<String, int> best = {};
   final Set<String> solvedIds = {};
+
   int get totalScore => best.values.fold(0, (a, b) => a + b);
 
+  // State investigasi.
   final Set<String> found = {};
   final Set<int> asked = {};
   final List<String> picks = [];
@@ -39,41 +50,145 @@ class GameState extends ChangeNotifier {
   final List<ChatMsg> chat = [];
   final Set<String> evidence = {};
   final Map<String, Offset> board = {};
-  String? suspect, motif;
+
+  String? suspect;
+  String? motif;
   Result? result;
+
+  // Timer pesan bot.
   final List<Timer> _timers = [];
+
+  // Notifier per bagian aplikasi.
+  final ChangeNotifier evidenceChanges = ChangeNotifier();
+  final ChangeNotifier witnessChanges = ChangeNotifier();
+  final ChangeNotifier chatChanges = ChangeNotifier();
+  final ChangeNotifier boardChanges = ChangeNotifier();
+
+  // Notifier pilihan kesimpulan.
+  final ValueNotifier<String?> suspectSelection = ValueNotifier<String?>(null);
+
+  final ValueNotifier<String?> motifSelection = ValueNotifier<String?>(null);
+
+  // Notifier khusus setiap checkbox bukti.
+  final Map<String, ValueNotifier<bool>> _evidenceSelectionById = {};
+
+  // Cache clue agar pencarian berdasarkan ID lebih cepat.
+  final Map<String, Clue> _cluesById = {
+    for (final clue in allCases.first.clues) clue.id: clue,
+  };
+
+  // ============================================================
+  // EVIDENCE SELECTION
+  // ============================================================
+
+  /// Mengambil notifier khusus untuk satu bukti.
+  ///
+  /// Gunakan ValueListenableBuilder pada checkbox agar hanya
+  /// widget terkait yang dibangun ulang.
+  ValueListenable<bool> evidenceSelection(String id) {
+    return _evidenceSelectionById.putIfAbsent(
+      id,
+      () => ValueNotifier<bool>(evidence.contains(id)),
+    );
+  }
+
+  /// Mengubah pilihan bukti.
+  void toggleEvidence(String id) {
+    if (!evidence.remove(id)) {
+      evidence.add(id);
+    }
+
+    final notifier = _evidenceSelectionById[id];
+
+    if (notifier != null) {
+      notifier.value = evidence.contains(id);
+    }
+  }
+
+  // ============================================================
+  // CASE MANAGEMENT
+  // ============================================================
 
   void selectCase(CaseFile c) {
     current = c;
+
+    _cluesById
+      ..clear()
+      ..addEntries(c.clues.map((clue) => MapEntry(clue.id, clue)));
+
+    _notifyGameSections();
     notifyListeners();
   }
 
-  /// Kode ruangan menyandikan kasus: nomor % jumlah kasus = indeks kasus.
+  /// Memperbarui seluruh bagian permainan ketika kasus direset
+  /// atau diganti.
+  void _notifyGameSections() {
+    evidenceChanges.notifyListeners();
+    witnessChanges.notifyListeners();
+    chatChanges.notifyListeners();
+    boardChanges.notifyListeners();
+
+    suspectSelection.value = suspect;
+    motifSelection.value = motif;
+
+    for (final entry in _evidenceSelectionById.entries) {
+      entry.value.value = evidence.contains(entry.key);
+    }
+  }
+
+  // ============================================================
+  // MULTIPLAYER
+  // ============================================================
+
+  /// Kode ruangan menyandikan indeks kasus.
   void createRoom() {
     final n = allCases.length;
     final base = 1000 + Random().nextInt(8000);
+
     var code = base - (base % n) + allCases.indexOf(current);
-    if (code < 1000) code += n;
+
+    if (code < 1000) {
+      code += n;
+    }
+
     room = 'MC-$code';
   }
 
   bool joinRoom(String input) {
-    final v = input.trim().toUpperCase();
-    final m = RegExp(r'^MC-(\d{4})$').firstMatch(v);
-    if (m == null) return false;
-    current = allCases[int.parse(m.group(1)!) % allCases.length];
-    room = v;
+    final value = input.trim().toUpperCase();
+
+    final match = RegExp(r'^MC-(\d{4})$').firstMatch(value);
+
+    if (match == null) {
+      return false;
+    }
+
+    final index = int.parse(match.group(1)!) % allCases.length;
+
+    selectCase(allCases[index]);
+
+    room = value;
+
     return true;
   }
 
+  // ============================================================
+  // GAME START / RESET
+  // ============================================================
+
   void start() {
-    for (final t in _timers) {
-      t.cancel();
+    // Batalkan timer dari permainan sebelumnya.
+    for (final timer in _timers) {
+      timer.cancel();
     }
+
     _timers.clear();
+
+    // Reset state investigasi.
     found
       ..clear()
       ..addAll(current.initial);
+
     asked.clear();
     picks.clear();
     pairs.clear();
@@ -81,107 +196,268 @@ class GameState extends ChangeNotifier {
     chat.clear();
     evidence.clear();
     board.clear();
-    suspect = motif = null;
+
+    suspect = null;
+    motif = null;
     result = null;
+
+    // Sinkronkan notifier pilihan.
+    suspectSelection.value = null;
+    motifSelection.value = null;
+
+    for (final notifier in _evidenceSelectionById.values) {
+      notifier.value = false;
+    }
+
+    // Perbarui bagian aplikasi yang terkait.
+    _notifyGameSections();
+
+    // Jadwalkan pesan bot jika mode multiplayer aktif.
     if (multiplayer) {
       for (var i = 0; i < bots.length; i++) {
-        _timers.add(Timer(Duration(milliseconds: 2500 + i * 7000),
-            () => _bot(bots[i][0], bots[i][1])));
+        _scheduleBot(
+          Duration(milliseconds: 2500 + i * 7000),
+          bots[i][0],
+          bots[i][1],
+        );
       }
     }
+
     notifyListeners();
   }
 
-  void _bot(String n, String t) {
-    chat.add(ChatMsg(n, t));
-    notifyListeners();
+  // ============================================================
+  // BOT / CHAT
+  // ============================================================
+
+  void _scheduleBot(Duration delay, String botName, String text) {
+    late final Timer timer;
+
+    timer = Timer(delay, () {
+      _timers.remove(timer);
+      _bot(botName, text);
+    });
+
+    _timers.add(timer);
   }
 
-  /// Posisi kartu di papan bukti sebagai pecahan 0..1 dari area yang bisa dipakai.
-  Offset boardPos(String id) => board.putIfAbsent(id, () {
-        final i = found.toList().indexOf(id);
-        return Offset((i % 3) / 2, ((i ~/ 3).clamp(0, 2)) / 2);
-      });
+  void _bot(String botName, String text) {
+    chat.add(ChatMsg(botName, text));
+    chatChanges.notifyListeners();
+  }
+
+  void send(String text) {
+    final message = text.trim();
+
+    if (message.isEmpty || bots.isEmpty) {
+      return;
+    }
+
+    chat.add(ChatMsg(name, message));
+    chatChanges.notifyListeners();
+
+    final bot = bots[Random().nextInt(bots.length)][0];
+
+    _scheduleBot(
+      const Duration(milliseconds: 1500),
+      bot,
+      'Setuju, kita catat di papan bukti.',
+    );
+  }
+
+  // ============================================================
+  // EVIDENCE BOARD
+  // ============================================================
+
+  /// Posisi kartu menggunakan koordinat relatif 0..1.
+  Offset boardPos(String id) {
+    return board.putIfAbsent(id, () {
+      final index = current.clues
+          .indexWhere((clue) => clue.id == id)
+          .clamp(0, 8);
+
+      return Offset((index % 3) / 2, ((index ~/ 3).clamp(0, 2)) / 2);
+    });
+  }
 
   void moveCard(String id, double dx, double dy) {
-    final p = boardPos(id);
-    board[id] = Offset((p.dx + dx).clamp(0.0, 1.0).toDouble(), (p.dy + dy).clamp(0.0, 1.0).toDouble());
-    notifyListeners();
-  }
+    final position = boardPos(id);
 
-  bool tryCode(String clueId, String text) {
-    final c = current.clue(clueId);
-    if (c.answer == null || text.trim().toUpperCase() != c.answer) return false;
-    found.add(c.id);
-    if (multiplayer) _bot('Bayu', 'Kode terbuka! Ada bukti baru di papan.');
-    notifyListeners();
-    return true;
-  }
+    board[id] = Offset(
+      (position.dx + dx).clamp(0.0, 1.0).toDouble(),
+      (position.dy + dy).clamp(0.0, 1.0).toDouble(),
+    );
 
-  void ask(int i) {
-    asked.add(i);
-    found.add(current.witnesses[i].unlockClue);
-    notifyListeners();
+    boardChanges.notifyListeners();
   }
 
   void togglePick(String id) {
     if (!picks.remove(id)) {
-      if (picks.length == 2) picks.removeAt(0);
+      if (picks.length == 2) {
+        picks.removeAt(0);
+      }
+
       picks.add(id);
     }
-    notifyListeners();
+
+    boardChanges.notifyListeners();
   }
 
-  /// Mengembalikan pesan gagal, atau null bila hubungan valid.
+  /// Menghubungkan dua bukti.
+  /// Mengembalikan pesan error jika hubungan tidak valid.
   String? link() {
-    if (picks.length != 2) return null;
-    final a = picks[0], b = picks[1];
-    final r = current.links['$a-$b'] ?? current.links['$b-$a'];
-    picks.clear();
-    String? err;
-    if (r == null) {
-      err = 'Dua bukti ini belum menunjukkan hubungan yang jelas.';
-    } else if (!insights.contains(r)) {
-      insights.add(r);
-      pairs.add([a, b]);
-      if (multiplayer) _bot('Citra', 'Hubungan baru: $r');
+    if (picks.length != 2) {
+      return null;
     }
-    notifyListeners();
-    return err;
+
+    final a = picks[0];
+    final b = picks[1];
+
+    final relation = current.links['$a-$b'] ?? current.links['$b-$a'];
+
+    picks.clear();
+
+    String? error;
+
+    if (relation == null) {
+      error = 'Dua bukti ini belum menunjukkan hubungan yang jelas.';
+    } else if (!insights.contains(relation)) {
+      insights.add(relation);
+      pairs.add([a, b]);
+
+      if (multiplayer) {
+        _bot('Citra', 'Hubungan baru: $relation');
+      }
+    }
+
+    boardChanges.notifyListeners();
+
+    return error;
   }
 
-  void send(String text) {
-    chat.add(ChatMsg(name, text));
-    final b = bots[Random().nextInt(bots.length)][0];
-    _timers.add(Timer(const Duration(milliseconds: 1500),
-        () => _bot(b, 'Setuju, kita catat di papan bukti.')));
-    notifyListeners();
+  // ============================================================
+  // CLUES / WITNESSES
+  // ============================================================
+
+  bool tryCode(String clueId, String text) {
+    final clue = _cluesById[clueId] ?? current.clue(clueId);
+
+    if (clue.answer == null || text.trim().toUpperCase() != clue.answer) {
+      return false;
+    }
+
+    found.add(clue.id);
+
+    evidenceChanges.notifyListeners();
+
+    if (multiplayer) {
+      _bot('Bayu', 'Kode terbuka! Ada bukti baru di papan.');
+    }
+
+    return true;
   }
 
-  void toggleEvidence(String id) {
-    if (!evidence.remove(id)) evidence.add(id);
-    notifyListeners();
+  void ask(int index) {
+    if (asked.contains(index)) {
+      return;
+    }
+
+    if (index < 0 || index >= current.witnesses.length) {
+      return;
+    }
+
+    asked.add(index);
+
+    found.add(current.witnesses[index].unlockClue);
+
+    witnessChanges.notifyListeners();
+    evidenceChanges.notifyListeners();
   }
+
+  // ============================================================
+  // CONCLUSION SELECTION
+  // ============================================================
 
   void choose({String? s, String? m}) {
-    if (s != null) suspect = s;
-    if (m != null) motif = m;
-    notifyListeners();
+    if (s != null && suspect != s) {
+      suspect = s;
+      suspectSelection.value = s;
+    }
+
+    if (m != null && motif != m) {
+      motif = m;
+      motifSelection.value = m;
+    }
   }
 
+  // ============================================================
+  // SUBMIT / SCORING
+  // ============================================================
+
   bool submit() {
-    if (suspect == null || motif == null || evidence.isEmpty) return false;
+    if (suspect == null ||
+        motif == null ||
+        evidence.isEmpty ||
+        result != null) {
+      return false;
+    }
+
     final key = current.keyEvidence;
-    final ps = suspect == current.culprit ? 40 : 0;
-    final pm = motif == current.motif ? 30 : 0;
+
+    final suspectPoints = suspect == current.culprit ? 40 : 0;
+
+    final motifPoints = motif == current.motif ? 30 : 0;
+
     final hit = evidence.where(key.contains).length;
+
     final bad = evidence.length - hit;
-    final pe = max(0, (30 * hit / key.length).round() - bad * 5);
-    result = Result(ps, pm, pe, hit, bad);
+
+    final evidencePoints = max(0, (30 * hit / key.length).round() - bad * 5);
+
+    result = Result(suspectPoints, motifPoints, evidencePoints, hit, bad);
+
     final total = result!.total;
-    if (total > (best[current.id] ?? -1)) best[current.id] = total;
-    if (ps == 40) solvedIds.add(current.id);
+
+    if (total > (best[current.id] ?? -1)) {
+      best[current.id] = total;
+    }
+
+    if (suspectPoints == 40) {
+      solvedIds.add(current.id);
+    }
+
+    // Notifikasi global hanya untuk ringkasan dan progres.
     notifyListeners();
+
     return true;
+  }
+
+  // ============================================================
+  // DISPOSE
+  // ============================================================
+
+  @override
+  void dispose() {
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+
+    _timers.clear();
+
+    evidenceChanges.dispose();
+    witnessChanges.dispose();
+    chatChanges.dispose();
+    boardChanges.dispose();
+
+    suspectSelection.dispose();
+    motifSelection.dispose();
+
+    for (final notifier in _evidenceSelectionById.values) {
+      notifier.dispose();
+    }
+
+    _evidenceSelectionById.clear();
+
+    super.dispose();
   }
 }

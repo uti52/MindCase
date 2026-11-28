@@ -16,8 +16,11 @@ class EvidenceBoard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = game.current;
-    return LayoutBuilder(builder: (context, box) {
+    return ListenableBuilder(
+      listenable: game.boardChanges,
+      builder: (context, _) {
+        final c = game.current;
+        return LayoutBuilder(builder: (context, box) {
       final w = box.maxWidth, h = box.maxHeight;
       final aw = (w - _cardW).clamp(1.0, double.infinity);
       final ah = (h - _header - _cardH - 16).clamp(1.0, double.infinity);
@@ -33,10 +36,14 @@ class EvidenceBoard extends StatelessWidget {
             _Str(pos(p[0]) + pin, pos(p[1]) + pin),
       ];
 
-      return ClipRRect(
+      return RepaintBoundary(
+        child: ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         child: Stack(children: [
-          Positioned.fill(child: CustomPaint(painter: _BoardPainter(strings))),
+          Positioned.fill(child: CustomPaint(
+            painter: const _BoardBackgroundPainter(),
+            foregroundPainter: _BoardPainter(strings),
+          )),
           Positioned(
             top: 0, left: 0, right: 0, height: _header,
             child: Row(children: [
@@ -54,8 +61,10 @@ class EvidenceBoard extends StatelessWidget {
               ),
             ),
         ]),
-      );
-    });
+      ));
+        });
+      },
+    );
   }
 }
 
@@ -120,7 +129,7 @@ class _PinnedCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(AppRadius.sm - 2),
                 border: Border.all(
                     color: selected ? AppColors.detectiveGold : Colors.transparent, width: 3),
-                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6, offset: Offset(0, 3))],
+                boxShadow: const [BoxShadow(color: AppColors.boardShadow, blurRadius: 6, offset: Offset(0, 3))],
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
@@ -160,21 +169,32 @@ class _Str {
   final Offset a, b;
 }
 
+class _BoardBackgroundPainter extends CustomPainter {
+  const _BoardBackgroundPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.slateBlue);
+    final dot = Paint()..color = AppColors.boardDot;
+    for (var x = 12.0; x < size.width; x += 24) {
+      for (var y = 12.0; y < size.height; y += 24) {
+        canvas.drawCircle(Offset(x, y), 1.4, dot);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BoardBackgroundPainter oldDelegate) => false;
+}
+
 class _BoardPainter extends CustomPainter {
   _BoardPainter(this.strings);
   final List<_Str> strings;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.slateBlue);
-    final dot = Paint()..color = const Color(0x14FFFFFF);
-    for (var x = 12.0; x < size.width; x += 24) {
-      for (var y = 12.0; y < size.height; y += 24) {
-        canvas.drawCircle(Offset(x, y), 1.4, dot);
-      }
-    }
     final shadow = Paint()
-      ..color = const Color(0x55000000)
+      ..color = AppColors.boardShadow
       ..style = PaintingStyle.stroke
       ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
@@ -194,5 +214,12 @@ class _BoardPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _BoardPainter old) => true;
+  bool shouldRepaint(covariant _BoardPainter old) {
+    if (old.strings.length != strings.length) return true;
+    for (var i = 0; i < strings.length; i++) {
+      final a = old.strings[i], b = strings[i];
+      if (a.a != b.a || a.b != b.b) return true;
+    }
+    return false;
+  }
 }

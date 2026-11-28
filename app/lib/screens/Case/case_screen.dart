@@ -37,44 +37,132 @@ class _CaseScreenState extends State<CaseScreen> {
             okLabel: 'Tinggalkan');
         if (ok && context.mounted) Navigator.pop(context);
       },
-      child: ListenableBuilder(
-        listenable: game,
-        builder: (context, _) {
-          final c = game.current;
-          final body = switch (_tab) {
-            0 => const _BuktiTab(),
-            1 => const _SaksiTab(),
-            2 => const _PapanTab(),
-            3 => const _TimTab(),
-            _ => const _KesimpulanTab(),
-          };
-          return Scaffold(
-            appBar: AppBar(
-              title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(c.title, style: AppText.title),
-                Text(
-                  '${c.level.label} · ${game.multiplayer ? 'Ruangan ${game.room}' : 'Mode solo'}',
-                  style: AppText.caption,
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 72,
+          titleSpacing: 18,
+          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('CASE FILE  /  ${game.current.id.toUpperCase()}', style: AppText.mono.copyWith(color: AppColors.rust, fontSize: 8)),
+            const SizedBox(height: 3),
+            Text(game.current.title, style: AppText.title.copyWith(fontSize: 15), maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text('${game.current.level.label.toUpperCase()}  ·  ${game.multiplayer ? 'ROOM ${game.room}' : 'SOLO INVESTIGATION'}', style: AppText.caption.copyWith(fontSize: 9)),
+          ]),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.crimsonRed.withValues(alpha: .12),
+                    border: Border.all(color: AppColors.crimsonRed.withValues(alpha: .45)),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text('ACTIVE', style: AppText.mono.copyWith(color: AppColors.errorText, fontSize: 8)),
                 ),
-              ]),
+              ),
             ),
-            body: SafeArea(child: body),
-            bottomNavigationBar: NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: const [
-                NavigationDestination(icon: Icon(Icons.folder_open), label: 'Bukti'),
-                NavigationDestination(icon: Icon(Icons.record_voice_over), label: 'Saksi'),
-                NavigationDestination(icon: Icon(Icons.push_pin), label: 'Papan'),
-                NavigationDestination(icon: Icon(Icons.forum), label: 'Tim'),
-                NavigationDestination(icon: Icon(Icons.gavel), label: 'Kesimpulan'),
-              ],
-            ),
-          );
-        },
+          ],
+          bottom: const PreferredSize(preferredSize: Size.fromHeight(1), child: Divider(height: 1, color: AppColors.border)),
+        ),
+        body: SafeArea(child: _ActiveGameTab(index: _tab)),
+        bottomNavigationBar: _GameNavigation(selected: _tab, onSelected: (i) => setState(() => _tab = i)),
       ),
     );
   }
+}
+
+class _GameNavigation extends StatelessWidget {
+  const _GameNavigation({required this.selected, required this.onSelected});
+  final int selected;
+  final ValueChanged<int> onSelected;
+  static const _items = [
+    (Icons.inventory_2_outlined, Icons.inventory_2_rounded, 'Bukti'),
+    (Icons.record_voice_over_outlined, Icons.record_voice_over_rounded, 'Saksi'),
+    (Icons.hub_outlined, Icons.hub_rounded, 'Papan'),
+    (Icons.forum_outlined, Icons.forum_rounded, 'Tim'),
+    (Icons.gavel_outlined, Icons.gavel_rounded, 'Putusan'),
+  ];
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: const BoxDecoration(color: AppColors.panel, border: Border(top: BorderSide(color: AppColors.border))),
+    child: SafeArea(top: false, child: Padding(
+      padding: const EdgeInsets.fromLTRB(7, 8, 7, 5),
+      child: Row(children: [
+        for (var i = 0; i < _items.length; i++) Expanded(child: InkWell(
+          onTap: () => onSelected(i), borderRadius: BorderRadius.circular(11),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(color: selected == i ? AppColors.detectiveGold.withValues(alpha: .11) : Colors.transparent,
+              borderRadius: BorderRadius.circular(11)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(selected == i ? _items[i].$2 : _items[i].$1, size: 19,
+                color: selected == i ? AppColors.detectiveGold : AppColors.muted),
+              const SizedBox(height: 4),
+              Text(_items[i].$3, style: TextStyle(fontSize: 9, fontWeight: selected == i ? FontWeight.w800 : FontWeight.w500,
+                color: selected == i ? AppColors.detectiveGold : AppColors.muted)),
+            ]),
+          ),
+        )),
+      ]),
+    )),
+  );
+}
+
+class _ActiveGameTab extends StatelessWidget {
+  const _ActiveGameTab({required this.index});
+  final int index;
+  @override
+  Widget build(BuildContext context) => switch (index) {
+    0 => ListenableBuilder(
+        listenable: game.evidenceChanges,
+        builder: (context, _) => const _BuktiTab(),
+      ),
+    1 => ListenableBuilder(
+        listenable: game.witnessChanges,
+        builder: (context, _) => const _SaksiTab(),
+      ),
+    2 => const _PapanTab(), // EvidenceBoard mendengarkan boardChanges secara mandiri.
+    3 => ListenableBuilder(
+        listenable: game.chatChanges,
+        builder: (context, _) => const _TimTab(),
+      ),
+    _ => const _KesimpulanTab(), // Pilihan memakai ValueListenableBuilder per kelompok.
+  };
+}
+
+class _TabIntro extends StatelessWidget {
+  const _TabIntro({required this.kicker, required this.title, required this.subtitle});
+  final String kicker, title, subtitle;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16, top: 3),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(kicker, style: AppText.mono.copyWith(color: AppColors.rust, fontSize: 8)),
+      const SizedBox(height: 4),
+      Text(title, style: AppText.h1),
+      const SizedBox(height: 5),
+      Text(subtitle, style: AppText.small),
+    ]),
+  );
+}
+
+class _QuestionHeading extends StatelessWidget {
+  const _QuestionHeading({required this.number, required this.title, required this.note});
+  final String number, title, note;
+  @override
+  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+    Container(width: 34, height: 34, alignment: Alignment.center,
+      decoration: BoxDecoration(color: AppColors.rust.withValues(alpha: .14), borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: AppColors.rust.withValues(alpha: .38))),
+      child: Text(number, style: AppText.mono.copyWith(color: AppColors.rust, fontSize: 9))),
+    const SizedBox(width: 11),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: AppText.title),
+      Text(note, style: AppText.caption),
+    ])),
+  ]);
 }
 
 class _BuktiTab extends StatelessWidget {
@@ -85,16 +173,22 @@ class _BuktiTab extends StatelessWidget {
     final c = game.current;
     final f = game.found.length;
     return ListView(padding: _pad, children: [
-      Row(children: [
-        Expanded(child: Text('Terkumpul $f dari ${c.clues.length} bukti', style: AppText.small)),
-        DifficultyBadge(c.level),
-      ]),
+      _TabIntro(kicker: 'EVIDENCE REGISTER', title: 'Barang bukti', subtitle: 'Setiap detail bisa mengubah arah penyelidikan.'),
+      CaseCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('EVIDENCE LOG', style: AppText.mono)),
+          DifficultyBadge(c.level),
+        ]),
+        const Gap(AppSpace.md),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text('$f', style: AppText.display.copyWith(fontSize: 34, color: AppColors.detectiveGold)),
+          Padding(padding: const EdgeInsets.only(bottom: 6, left: 6), child: Text('/ ${c.clues.length} bukti ditemukan', style: AppText.small)),
+        ]),
+        const Gap(AppSpace.sm),
+        ClipRRect(borderRadius: BorderRadius.circular(AppRadius.sm),
+          child: LinearProgressIndicator(value: c.clues.isEmpty ? 0 : f / c.clues.length, minHeight: 6)),
+      ])),
       const Gap(AppSpace.sm),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: LinearProgressIndicator(value: f / c.clues.length, minHeight: AppSpace.sm),
-      ),
-      const Gap(AppSpace.lg),
       for (final k in c.clues)
         if (game.found.contains(k.id))
           CaseCard(
@@ -103,14 +197,28 @@ class _BuktiTab extends StatelessWidget {
               Text(k.kind, style: AppText.caption),
               if (k.kind == 'Foto')
                 Container(
-                  height: 120,
+                  height: 142,
                   margin: const EdgeInsets.symmetric(vertical: AppSpace.md),
-                  alignment: Alignment.center,
+                  clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
                     color: AppColors.panel,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: AppColors.border),
                   ),
-                  child: const Icon(Icons.photo_camera_outlined, size: 56, color: AppColors.muted),
+                  child: Stack(children: [
+                    const Positioned.fill(child: CustomPaint(painter: _EvidencePhotoPainter())),
+                    Positioned(left: 11, top: 10, child: Text('EXHIBIT  /  PHOTO RECORD',
+                      style: AppText.mono.copyWith(fontSize: 7, color: AppColors.goldSoft))),
+                    Positioned(right: 10, top: 9, child: Icon(Icons.center_focus_weak_rounded,
+                      size: 17, color: AppColors.goldSoft.withValues(alpha: .8))),
+                    Positioned(left: 11, bottom: 9, child: Text('FIELD CAPTURE  •  ORIGINAL FILE',
+                      style: AppText.mono.copyWith(fontSize: 7, color: AppColors.muted))),
+                    Positioned(right: 12, bottom: 8, child: Transform.rotate(angle: -.12, child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(border: Border.all(color: AppColors.stringRed, width: 1), borderRadius: BorderRadius.circular(3)),
+                      child: Text('REVIEW', style: AppText.mono.copyWith(color: AppColors.errorText, fontSize: 6.5)),
+                    ))),
+                  ]),
                 ),
               const Gap(AppSpace.sm),
               Text(k.detail, style: AppText.body),
@@ -131,6 +239,41 @@ class _BuktiTab extends StatelessWidget {
       ),
     ]);
   }
+}
+
+class _EvidencePhotoPainter extends CustomPainter {
+  const _EvidencePhotoPainter();
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final bg = Paint()..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+      colors: [Color(0xFF39463F), Color(0xFF121A17)]).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, bg);
+    final dark = Paint()..color = const Color(0xFF0B100E).withValues(alpha: .8);
+    final mid = Paint()..color = const Color(0xFF7D8877).withValues(alpha: .32);
+    final light = Paint()..color = AppColors.detectiveGold.withValues(alpha: .55);
+    final red = Paint()..color = AppColors.stringRed..style = PaintingStyle.stroke..strokeWidth = 1.6;
+    // Room perspective and doorway.
+    final wall = Path()..moveTo(w * .12, h * .25)..lineTo(w * .43, h * .25)..lineTo(w * .43, h * .79)..lineTo(w * .12, h * .79)..close();
+    canvas.drawPath(wall, mid);
+    canvas.drawRect(Rect.fromLTWH(w * .56, h * .24, w * .22, h * .55), dark);
+    canvas.drawRect(Rect.fromLTWH(w * .585, h * .28, w * .17, h * .48), mid);
+    // Desk and a small object under a narrow pool of light.
+    canvas.drawRect(Rect.fromLTWH(w * .20, h * .66, w * .43, h * .055), dark);
+    canvas.drawRect(Rect.fromLTWH(w * .25, h * .71, w * .035, h * .18), dark);
+    canvas.drawRect(Rect.fromLTWH(w * .56, h * .71, w * .035, h * .18), dark);
+    final beam = Path()..moveTo(w * .28, h * .31)..lineTo(w * .48, h * .31)..lineTo(w * .62, h * .66)..lineTo(w * .12, h * .66)..close();
+    canvas.drawPath(beam, Paint()..color = AppColors.detectiveGold.withValues(alpha: .08));
+    canvas.drawCircle(Offset(w * .43, h * .62), 8, light);
+    canvas.drawCircle(Offset(w * .43, h * .62), 17, red);
+    // Film grain / scan lines.
+    final grain = Paint()..color = Colors.white.withValues(alpha: .045)..strokeWidth = .6;
+    for (var y = 18.0; y < h - 14; y += 7) {
+      canvas.drawLine(Offset(0, y), Offset(w, y), grain);
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _EvidencePhotoPainter oldDelegate) => false;
 }
 
 class _CodeCard extends StatefulWidget {
@@ -191,6 +334,7 @@ class _SaksiTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = game.current;
     return ListView(padding: _pad, children: [
+      _TabIntro(kicker: 'WITNESS INTERVIEWS', title: 'Ruang saksi', subtitle: 'Dengarkan cerita mereka. Perhatikan bagian yang tidak cocok.'),
       for (var i = 0; i < c.witnesses.length; i++)
         CaseCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -261,33 +405,31 @@ class _PapanTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final n = game.picks.length;
     return Column(children: [
       const Padding(
         padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.sm),
-        child: Text('Geser kartu sesuka hati. Ketuk dua kartu, lalu hubungkan dengan tali merah.',
-            style: AppText.small),
+        child: _TabIntro(kicker: 'CONNECTION WALL', title: 'Papan investigasi', subtitle: 'Geser berkas. Pilih dua petunjuk untuk menguji keterkaitannya.'),
       ),
       const Expanded(
         child: Padding(padding: EdgeInsets.symmetric(horizontal: AppSpace.lg), child: EvidenceBoard()),
       ),
       Padding(
         padding: _pad,
-        child: Row(children: [
-          Expanded(
-            child: PrimaryButton(
-              label: 'Hubungkan ($n/2)',
-              icon: Icons.link_rounded,
-              onPressed: n == 2 ? () => _link(context) : null,
-            ),
-          ),
-          const Gap(AppSpace.sm),
-          OutlinedButton.icon(
-            onPressed: () => _insights(context),
-            icon: const Icon(Icons.list_alt_rounded),
-            label: Text('Temuan (${game.insights.length})'),
-          ),
-        ]),
+        child: ListenableBuilder(
+          listenable: game.boardChanges,
+          builder: (context, _) {
+            final selected = game.picks.length;
+            return Row(children: [
+              Expanded(child: PrimaryButton(
+                label: 'Hubungkan ($selected/2)', icon: Icons.link_rounded,
+                onPressed: selected == 2 ? () => _link(context) : null,
+              )),
+              const Gap(AppSpace.sm),
+              OutlinedButton.icon(onPressed: () => _insights(context),
+                icon: const Icon(Icons.list_alt_rounded), label: Text('Temuan (${game.insights.length})')),
+            ]);
+          },
+        ),
       ),
     ]);
   }
@@ -328,6 +470,8 @@ class _TimTabState extends State<_TimTab> {
       ]);
     }
     return Column(children: [
+      const Padding(padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.lg, AppSpace.lg, AppSpace.xs),
+        child: _TabIntro(kicker: 'FIELD COMMUNICATION', title: 'Catatan tim', subtitle: 'Bagikan temuan dan susun teori bersama.')),
       Expanded(
         child: game.chat.isEmpty
             ? const Center(child: Text('Belum ada pesan. Bagikan temuanmu ke tim.', style: AppText.small))
@@ -394,16 +538,34 @@ class _KesimpulanTab extends StatefulWidget {
 
 class _KesimpulanTabState extends State<_KesimpulanTab> {
   String? _err;
+  bool _submitting = false;
 
-  Widget _choice(String label, bool on, VoidCallback tap) => ListTile(
-        contentPadding: EdgeInsets.zero,
-        selected: on,
-        leading: Icon(on ? Icons.radio_button_checked : Icons.radio_button_off),
-        title: Text(label, style: AppText.body),
-        onTap: tap,
-      );
+  Widget _choice(String label, bool on, VoidCallback tap, int index) => Padding(
+    padding: const EdgeInsets.only(top: 7),
+    child: Material(
+      color: on ? AppColors.detectiveGold.withValues(alpha: .10) : AppColors.midnightNavy.withValues(alpha: .35),
+      borderRadius: BorderRadius.circular(11),
+      child: InkWell(onTap: tap, borderRadius: BorderRadius.circular(11), child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: on ? AppColors.detectiveGold.withValues(alpha: .72) : AppColors.border)),
+        child: Row(children: [
+          Container(width: 27, height: 27, alignment: Alignment.center,
+            decoration: BoxDecoration(color: on ? AppColors.detectiveGold : AppColors.panelHighlight,
+              borderRadius: BorderRadius.circular(7)),
+            child: Text('${index + 1}'.padLeft(2, '0'), style: TextStyle(fontFamily: 'monospace', fontSize: 9,
+              fontWeight: FontWeight.w800, color: on ? AppColors.ink : AppColors.muted))),
+          const SizedBox(width: 11),
+          Expanded(child: Text(label, style: AppText.body.copyWith(fontSize: 13, fontWeight: on ? FontWeight.w700 : FontWeight.w500))),
+          Icon(on ? Icons.check_circle_rounded : Icons.circle_outlined, size: 19,
+            color: on ? AppColors.detectiveGold : AppColors.borderStrong),
+        ]),
+      )),
+    ),
+  );
 
   Future<void> _submit() async {
+    if (_submitting) return;
     if (game.suspect == null || game.motif == null || game.evidence.isEmpty) {
       setState(() => _err = 'Pilih pelaku, motif, dan minimal satu bukti.');
       return;
@@ -413,44 +575,87 @@ class _KesimpulanTabState extends State<_KesimpulanTab> {
         body: 'Jawaban tidak dapat diubah setelah dikirim.',
         okLabel: 'Kirim');
     if (!ok || !mounted) return;
-    setState(() => _err = null);
-    game.submit();
-    Navigator.pushNamed(context, AppRouter.result);
+    setState(() {
+      _err = null;
+      _submitting = true;
+    });
+    final submitted = game.submit();
+    if (!submitted) {
+      if (mounted) setState(() => _submitting = false);
+      return;
+    }
+    if (mounted) Navigator.pushNamed(context, AppRouter.result);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = game.current;
     return ListView(padding: _pad, children: [
+      const _TabIntro(kicker: 'FINAL DEDUCTION', title: 'Tarik kesimpulan', subtitle: 'Satukan semua temuan. Pastikan setiap pilihan punya alasan.'),
       CaseCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Siapa pelakunya?', style: AppText.title),
-          for (final e in c.suspects.entries)
-            _choice(e.value, game.suspect == e.key, () => game.choose(s: e.key)),
-        ]),
-      ),
-      CaseCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Apa motifnya?', style: AppText.title),
-          for (final e in c.motifs.entries)
-            _choice(e.value, game.motif == e.key, () => game.choose(m: e.key)),
-        ]),
-      ),
-      CaseCard(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Bukti pendukung', style: AppText.title),
-          const Text('Pilih bukti yang menguatkan kesimpulanmu.', style: AppText.small),
-          for (final id in game.found)
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              title: Text(c.clue(id).title, style: AppText.body),
-              value: game.evidence.contains(id),
-              onChanged: (_) => game.toggleEvidence(id),
+          _QuestionHeading(number: '01', title: 'Siapa pelakunya?', note: 'Pilih satu tersangka'),
+          ValueListenableBuilder<String?>(
+            valueListenable: game.suspectSelection,
+            builder: (context, selected, _) => Column(
+              children: [
+                for (final e in c.suspects.entries)
+                  _choice(e.value, selected == e.key, () => game.choose(s: e.key), c.suspects.keys.toList().indexOf(e.key)),
+              ],
             ),
+          ),
         ]),
       ),
-      PrimaryButton(label: 'Kirim kesimpulan', icon: Icons.gavel_rounded, onPressed: _submit),
+      CaseCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _QuestionHeading(number: '02', title: 'Apa motifnya?', note: 'Tentukan alasan di balik kejadian'),
+          ValueListenableBuilder<String?>(
+            valueListenable: game.motifSelection,
+            builder: (context, selected, _) => Column(
+              children: [
+                for (final e in c.motifs.entries)
+                  _choice(e.value, selected == e.key, () => game.choose(m: e.key), c.motifs.keys.toList().indexOf(e.key)),
+              ],
+            ),
+          ),
+        ]),
+      ),
+      CaseCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const _QuestionHeading(number: '03', title: 'Bukti pendukung', note: 'Tandai bukti yang memperkuat teorimu'),
+          Column(
+            children: [
+              for (final id in game.found)
+                ValueListenableBuilder<bool>(
+                  valueListenable: game.evidenceSelection(id),
+                  builder: (context, selected, _) => Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Material(color: selected ? AppColors.detectiveGold.withValues(alpha: .08) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(9), child: InkWell(
+                        onTap: () => game.toggleEvidence(id), borderRadius: BorderRadius.circular(9),
+                        child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                          decoration: BoxDecoration(border: Border.all(color: selected ? AppColors.detectiveGold.withValues(alpha: .55) : AppColors.border),
+                            borderRadius: BorderRadius.circular(9)),
+                          child: Row(children: [
+                            Icon(selected ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                              color: selected ? AppColors.detectiveGold : AppColors.borderStrong, size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(child: Text(c.clue(id).title, style: AppText.body.copyWith(fontSize: 12.5))),
+                            Text(c.clue(id).kind.toUpperCase(), style: AppText.mono.copyWith(fontSize: 7, color: AppColors.muted)),
+                          ]),
+                        ),
+                      )),
+                  ),
+                ),
+            ],
+          ),
+        ]),
+      ),
+      PrimaryButton(
+        label: _submitting ? 'Mengirim kesimpulan...' : 'Kirim kesimpulan',
+        icon: Icons.gavel_rounded,
+        onPressed: _submitting ? null : _submit,
+      ),
       if (_err != null)
         Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: Text(_err!, style: AppText.error)),
     ]);

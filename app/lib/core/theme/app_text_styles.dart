@@ -1,18 +1,40 @@
 import 'package:app/core/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// Skala tipografi: 40 / 24 / 18 / 16 / 14 / 13.
+/// Editorial serif headlines, restrained sans-serif UI and dossier metadata.
 abstract final class AppText {
   static const display = TextStyle(
-      fontSize: 40, fontWeight: FontWeight.w800, height: 1.1, color: AppColors.mistWhite);
+    fontFamily: 'serif', fontSize: 39, fontWeight: FontWeight.w700,
+    height: 1.02, letterSpacing: -1.15, color: AppColors.mistWhite,
+  );
   static const h1 = TextStyle(
-      fontSize: 24, fontWeight: FontWeight.w800, height: 1.2, color: AppColors.mistWhite);
+    fontFamily: 'serif', fontSize: 29, fontWeight: FontWeight.w700,
+    height: 1.12, letterSpacing: -0.45, color: AppColors.mistWhite,
+  );
+  static const h2 = TextStyle(
+    fontFamily: 'serif', fontSize: 23, fontWeight: FontWeight.w700,
+    height: 1.18, color: AppColors.mistWhite,
+  );
   static const title = TextStyle(
-      fontSize: 18, fontWeight: FontWeight.w700, height: 1.3, color: AppColors.mistWhite);
-  static const body = TextStyle(fontSize: 16, height: 1.45, color: AppColors.mistWhite);
-  static const small = TextStyle(fontSize: 14, height: 1.4, color: AppColors.muted);
-  static const caption = TextStyle(fontSize: 13, height: 1.3, color: AppColors.muted);
+    fontFamily: 'sans-serif', fontSize: 16, fontWeight: FontWeight.w700,
+    height: 1.28, color: AppColors.mistWhite,
+  );
+  static const body = TextStyle(
+    fontFamily: 'sans-serif', fontSize: 14, height: 1.55, color: AppColors.mistWhite,
+  );
+  static const small = TextStyle(
+    fontFamily: 'sans-serif', fontSize: 12.5, height: 1.45, color: AppColors.muted,
+  );
+  static const caption = TextStyle(
+    fontFamily: 'sans-serif', fontSize: 10.5, height: 1.35, color: AppColors.muted,
+  );
   static const label = TextStyle(
-      fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.detectiveGold);
-  static const error = TextStyle(fontSize: 14, color: AppColors.errorText);
+    fontFamily: 'sans-serif', fontSize: 12, fontWeight: FontWeight.w700,
+    letterSpacing: 0.45, color: AppColors.detectiveGold,
+  );
+  static const mono = TextStyle(
+    fontFamily: 'monospace', fontSize: 9.5, fontWeight: FontWeight.w700,
+    letterSpacing: 1.25, color: AppColors.goldSoft,
+  );
+  static const error = TextStyle(fontFamily: 'sans-serif', fontSize: 12.5, color: AppColors.errorText);
 }

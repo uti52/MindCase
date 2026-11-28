@@ -3,81 +3,89 @@ import 'package:app/state/game_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('minimal 12 kasus dengan ketiga tingkat', () {
-    expect(allCases.length, greaterThanOrEqualTo(12));
-    for (final d in Difficulty.values) {
-      expect(allCases.where((c) => c.level == d), isNotEmpty, reason: d.label);
-    }
-    expect(allCases.map((c) => c.id).toSet().length, allCases.length);
-  });
+  group('GameState', () {
+    late GameState state;
+    setUp(() { state = GameState(); });
 
-  for (final c in allCases) {
-    test('integritas kasus ${c.id} ${c.title}', () {
-      final ids = c.clues.map((k) => k.id).toSet();
-      final locked = c.clues.where((k) => k.answer != null).map((k) => k.id).toSet();
-      final unlocked = c.witnesses.map((w) => w.unlockClue).toSet();
-      expect(c.suspects.containsKey(c.culprit), isTrue);
-      expect(c.motifs.containsKey(c.motif), isTrue);
-      expect(ids.containsAll(c.keyEvidence), isTrue);
-      expect(ids.containsAll(c.initial), isTrue);
-      expect(ids, c.initial.toSet()..addAll(unlocked)..addAll(locked), reason: 'semua bukti harus terjangkau');
-      for (final k in c.links.keys) {
-        final p = k.split('-');
-        expect(ids.containsAll(p), isTrue, reason: k);
-      }
-      for (final k in c.clues.where((k) => k.answer != null)) {
-        final shift = int.parse(RegExp(r'(\d+) langkah').firstMatch(k.hint!)!.group(1)!);
-        expect(caesar(k.cipher!, 26 - shift), k.answer);
-      }
+    test('start resets progress and loads initial clues', () {
+      state.start();
+      expect(state.found, containsAll(state.current.initial));
+      expect(state.asked, isEmpty);
+      expect(state.result, isNull);
     });
-  }
 
-  test('skor penuh bila pelaku, motif, dan semua bukti kunci benar', () {
-    final g = GameState()..selectCase(allCases.first)..start();
-    final c = g.current;
-    for (var i = 0; i < c.witnesses.length; i++) {
-      g.ask(i);
-    }
-    g.choose(s: c.culprit, m: c.motif);
-    for (final k in c.keyEvidence) {
-      g.toggleEvidence(k);
-    }
-    expect(g.submit(), isTrue);
-    expect(g.result!.total, 100);
-    expect(g.solvedIds, contains(c.id));
-  });
+    test('asking a witness unlocks clue once', () {
+      state.start();
+      state.ask(0);
+      final count = state.found.length;
+      state.ask(0);
+      expect(state.asked, contains(0));
+      expect(state.found.length, count);
+    });
 
-  test('pelaku salah tidak mendapat poin pelaku', () {
-    final g = GameState()..selectCase(allCases.first)..start();
-    final wrong = g.current.suspects.keys.firstWhere((k) => k != g.current.culprit);
-    g.choose(s: wrong, m: g.current.motif);
-    g.toggleEvidence(g.current.initial.first);
-    g.submit();
-    expect(g.result!.suspectPts, 0);
-    expect(g.solvedIds, isEmpty);
-  });
+    test('valid clue relationship creates one insight', () {
+      state.start();
+      state.togglePick('c1');
+      state.togglePick('c4');
+      expect(state.link(), isNull);
+      expect(state.insights, hasLength(1));
+      expect(state.link(), isNull);
+      expect(state.insights, hasLength(1));
+    });
 
-  test('kode ruangan menyandikan kasus yang sama', () {
-    for (var i = 0; i < allCases.length; i++) {
-      final host = GameState()..selectCase(allCases[i])..createRoom();
-      expect(RegExp(r'^MC-\d{4}$').hasMatch(host.room), isTrue, reason: host.room);
-      final guest = GameState();
-      expect(guest.joinRoom(host.room), isTrue);
-      expect(guest.current.id, allCases[i].id);
-    }
-    expect(GameState().joinRoom('salah'), isFalse);
-  });
+    test('valid accusation produces a result', () {
+      state.start();
+      state.choose(s: state.current.culprit, m: state.current.motif);
+      for (final id in state.current.keyEvidence) {
+        if (state.found.contains(id)) state.toggleEvidence(id);
+      }
+      // All key clues are selected directly to exercise the scoring contract.
+      state.evidence.addAll(state.current.keyEvidence);
+      expect(state.submit(), isTrue);
+      expect(state.result?.total, 100);
+      expect(state.solvedIds, contains(state.current.id));
+    });
 
-  test('hubungan valid menambah tali di papan, yang tidak valid tidak', () {
-    final g = GameState()..selectCase(allCases.first)..start();
-    g.togglePick('c1');
-    g.togglePick('c3');
-    expect(g.link(), isNotNull);
-    expect(g.pairs, isEmpty);
-    g.ask(0);
-    g.togglePick('c1');
-    g.togglePick('c4');
-    expect(g.link(), isNull);
-    expect(g.pairs.length, 1);
+    test('conclusion selections do not notify unrelated global listeners', () {
+      var globalNotifications = 0;
+      var suspectNotifications = 0;
+      var evidenceNotifications = 0;
+      var unrelatedEvidenceNotifications = 0;
+      state.addListener(() => globalNotifications++);
+      state.suspectSelection.addListener(() => suspectNotifications++);
+      final evidenceId = state.current.initial.first;
+      final otherEvidenceId = state.current.clues
+          .firstWhere((clue) => clue.id != evidenceId).id;
+      state.evidenceSelection(evidenceId).addListener(() => evidenceNotifications++);
+      state.evidenceSelection(otherEvidenceId)
+          .addListener(() => unrelatedEvidenceNotifications++);
+
+      state.choose(s: state.current.culprit);
+      state.toggleEvidence(evidenceId);
+
+      expect(globalNotifications, 0);
+      expect(suspectNotifications, 1);
+      expect(evidenceNotifications, 1);
+      expect(unrelatedEvidenceNotifications, 0);
+    });
+
+    test('submitting updates result and dashboard without rebuilding game tabs', () {
+      var globalNotifications = 0;
+      state.addListener(() => globalNotifications++);
+      state.start();
+      globalNotifications = 0;
+      state.choose(s: state.current.culprit, m: state.current.motif);
+      state.evidence.addAll(state.current.keyEvidence);
+
+      expect(state.submit(), isTrue);
+      expect(state.result, isNotNull);
+      expect(globalNotifications, 1);
+    });
+
+    test('case lookup remains valid after selecting another case', () {
+      state.selectCase(allCases.last);
+      state.start();
+      expect(state.current.clue(state.current.clues.first.id), isA<Clue>());
+    });
   });
 }

@@ -1,24 +1,31 @@
 import 'package:flutter/material.dart';
 
-/// Satu-satunya sumber warna aplikasi. Jangan tulis Color(0x...) di layar.
+/// MindCase visual identity: editorial noir, aged paper, brass and oxblood.
 abstract final class AppColors {
-  static const midnightNavy = Color(0xFF101D30);
-  static const slateBlue = Color(0xFF243A54);
-  static const detectiveGold = Color(0xFFD6AE68);
-  static const mistWhite = Color(0xFFE7E9ED);
-  static const panel = Color(0xFF17263A);
-  static const panelRaised = Color(0xFF1C2D43);
-  static const border = Color(0xFF304156); // pemisah dekoratif
-  static const muted = Color(0xFF91A0B2);
-
-  // Dipakai untuk isian atau ikon besar. Kontras ke latar hanya 2,5–3:1,
-  // jadi JANGAN dipakai untuk teks.
-  static const crimsonRed = Color(0xFFA94A4A);
-  static const evidenceGreen = Color(0xFF4D967B);
-
-  // Tambahan hasil audit
-  static const borderStrong = Color(0xFF6F86A4); // batas input, kontras >= 3:1
-  static const errorText = Color(0xFFE58A8A); // teks galat, kontras 5,5:1
-  static const successText = Color(0xFF7FD1B0); // teks sukses, kontras 9:1
-  static const stringRed = Color(0xFFE5645F); // tali merah di papan bukti (dekoratif)
+  static const midnightNavy = Color(0xFF111716);
+  static const slateBlue = Color(0xFF1C2927);
+  static const panel = Color(0xFF1A2422);
+  static const panelRaised = Color(0xFF222E2B);
+  static const panelHighlight = Color(0xFF2D3B36);
+  static const detectiveGold = Color(0xFFC6A16A);
+  static const goldSoft = Color(0xFFE1C18B);
+  static const mistWhite = Color(0xFFF2EBDD);
+  static const muted = Color(0xFFB2AA98);
+  static const border = Color(0xFF39443D);
+  static const borderStrong = Color(0xFF657064);
+  static const crimsonRed = Color(0xFF9F493F);
+  static const stringRed = Color(0xFFC65B4D);
+  static const errorText = Color(0xFFE58B7F);
+  static const evidenceGreen = Color(0xFF6F9881);
+  static const successText = Color(0xFF9AC3A5);
+  static const paper = Color(0xFFE8DDC8);
+  static const paperLight = Color(0xFFF3EBDD);
+  static const ink = Color(0xFF202923);
+  static const heroTop = Color(0xFF35413A);
+  static const heroBottom = Color(0xFF171F1D);
+  static const shadow = Color(0x55000000);
+  static const boardShadow = Color(0x66000000);
+  static const boardDot = Color(0x20FFFFFF);
+  static const rust = Color(0xFFB66A4F);
+  static const parchmentLine = Color(0xFFD0C3AB);
 }
