@@ -2,9 +2,9 @@ import 'package:app/core/constants/app_colors.dart';
 import 'package:app/core/constants/app_spacing.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_text_styles.dart';
-import 'package:app/data/case_data.dart';
 import 'package:app/state/game_state.dart';
 import 'package:app/widgets/case_card.dart';
+import 'package:app/widgets/difficulty_badge.dart';
 import 'package:app/widgets/primary_button.dart';
 import 'package:flutter/material.dart';
 
@@ -23,6 +23,7 @@ class ResultScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = game.result;
     if (r == null) return const Scaffold(body: SizedBox.shrink());
+    final c = game.current;
     final win = r.suspectPts == 40;
     final color = win ? AppColors.successText : AppColors.errorText;
     return Scaffold(
@@ -32,12 +33,15 @@ class ResultScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: ListView(padding: const EdgeInsets.all(AppSpace.xl), children: [
+              Center(child: DifficultyBadge(c.level)),
+              const Gap(AppSpace.sm),
+              Center(child: Text(c.title, style: AppText.small, textAlign: TextAlign.center)),
+              const Gap(AppSpace.md),
               Center(
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(win ? Icons.check_circle_outline : Icons.error_outline, color: color),
                   const Gap(AppSpace.sm),
-                  Text(win ? 'Kasus ditutup' : 'Kasus dibuka kembali',
-                      style: AppText.title.copyWith(color: color)),
+                  Text(win ? 'Kasus ditutup' : 'Kasus dibuka kembali', style: AppText.title.copyWith(color: color)),
                 ]),
               ),
               const Gap(AppSpace.md),
@@ -45,15 +49,13 @@ class ResultScreen extends StatelessWidget {
               const Center(child: Text('dari 100 poin', style: AppText.small)),
               const Gap(AppSpace.xl),
               _card('Pelaku: ${r.suspectPts} / 40',
-                  win ? 'Tepat. Rina Maheswari yang bertanggung jawab.' : 'Bukan dia. Pelakunya Rina Maheswari.'),
+                  win ? 'Tepat. ${c.culpritName} yang bertanggung jawab.' : 'Bukan dia. Pelakunya ${c.culpritName}.'),
               _card('Motif: ${r.motifPts} / 30',
-                  r.motifPts > 0
-                      ? 'Tepat. Hartono akan mengaudit koleksi dan pemalsuan lukisan akan terbongkar.'
-                      : 'Motifnya menutupi pemalsuan lukisan sebelum audit.'),
+                  r.motifPts > 0 ? 'Tepat. ${c.resolution}' : 'Motif yang benar: ${c.motifs[c.motif]}. ${c.resolution}'),
               _card('Kelengkapan bukti: ${r.evidencePts} / 30',
-                  'Bukti kunci terpilih ${r.hit} dari ${keyEvidence.length}'
+                  'Bukti kunci terpilih ${r.hit} dari ${c.keyEvidence.length}'
                   '${r.bad > 0 ? ', ${r.bad} bukti kurang relevan mengurangi nilai' : ''}. '
-                  'Bukti kunci: log CCTV, daftar kartu akses, log gerbang parkir, dan catatan berkode.'),
+                  'Bukti kunci: ${c.keyEvidence.map((k) => c.clue(k).title).join(', ')}.'),
               const Gap(AppSpace.sm),
               PrimaryButton(
                 label: 'Main lagi',
@@ -65,16 +67,13 @@ class ResultScreen extends StatelessWidget {
               ),
               const Gap(AppSpace.md),
               SecondaryButton(
-                label: 'Tinjau kasus',
-                icon: Icons.folder_open,
-                onPressed: () => Navigator.pop(context),
+                label: 'Pilih kasus lain',
+                icon: Icons.grid_view_rounded,
+                onPressed: () => Navigator.popUntil(context, ModalRoute.withName(AppRouter.home)),
               ),
               const Gap(AppSpace.sm),
               Center(
-                child: TextButton(
-                  onPressed: () => Navigator.popUntil(context, ModalRoute.withName(AppRouter.home)),
-                  child: const Text('Kembali ke beranda'),
-                ),
+                child: TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tinjau kasus')),
               ),
             ]),
           ),

@@ -7,11 +7,11 @@ import 'package:app/state/game_state.dart';
 import 'package:app/widgets/case_card.dart';
 import 'package:app/widgets/clue_title.dart';
 import 'package:app/widgets/custom_text_field.dart';
+import 'package:app/widgets/difficulty_badge.dart';
+import 'package:app/widgets/evidence_board.dart';
 import 'package:app/widgets/feedback.dart';
 import 'package:app/widgets/primary_button.dart';
 import 'package:flutter/material.dart';
-
-Clue clueOf(String id) => clues.firstWhere((c) => c.id == id);
 
 const _pad = EdgeInsets.all(AppSpace.lg);
 
@@ -40,19 +40,22 @@ class _CaseScreenState extends State<CaseScreen> {
       child: ListenableBuilder(
         listenable: game,
         builder: (context, _) {
+          final c = game.current;
           final body = switch (_tab) {
             0 => const _BuktiTab(),
             1 => const _SaksiTab(),
-            2 => const _TeoriTab(),
+            2 => const _PapanTab(),
             3 => const _TimTab(),
             _ => const _KesimpulanTab(),
           };
           return Scaffold(
             appBar: AppBar(
               title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text(caseTitle),
-                Text(game.multiplayer ? 'Ruangan ${game.room} · 4 pemain' : 'Mode solo',
-                    style: AppText.caption),
+                Text(c.title, style: AppText.title),
+                Text(
+                  '${c.level.label} · ${game.multiplayer ? 'Ruangan ${game.room}' : 'Mode solo'}',
+                  style: AppText.caption,
+                ),
               ]),
             ),
             body: SafeArea(child: body),
@@ -62,7 +65,7 @@ class _CaseScreenState extends State<CaseScreen> {
               destinations: const [
                 NavigationDestination(icon: Icon(Icons.folder_open), label: 'Bukti'),
                 NavigationDestination(icon: Icon(Icons.record_voice_over), label: 'Saksi'),
-                NavigationDestination(icon: Icon(Icons.hub), label: 'Teori'),
+                NavigationDestination(icon: Icon(Icons.push_pin), label: 'Papan'),
                 NavigationDestination(icon: Icon(Icons.forum), label: 'Tim'),
                 NavigationDestination(icon: Icon(Icons.gavel), label: 'Kesimpulan'),
               ],
@@ -79,22 +82,26 @@ class _BuktiTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = game.current;
     final f = game.found.length;
     return ListView(padding: _pad, children: [
-      Text('Terkumpul $f dari ${clues.length} petunjuk', style: AppText.small),
+      Row(children: [
+        Expanded(child: Text('Terkumpul $f dari ${c.clues.length} bukti', style: AppText.small)),
+        DifficultyBadge(c.level),
+      ]),
       const Gap(AppSpace.sm),
       ClipRRect(
         borderRadius: BorderRadius.circular(AppRadius.sm),
-        child: LinearProgressIndicator(value: f / clues.length, minHeight: AppSpace.sm),
+        child: LinearProgressIndicator(value: f / c.clues.length, minHeight: AppSpace.sm),
       ),
       const Gap(AppSpace.lg),
-      for (final c in clues)
-        if (game.found.contains(c.id))
+      for (final k in c.clues)
+        if (game.found.contains(k.id))
           CaseCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              ClueTitle(c),
-              Text(c.kind, style: AppText.caption),
-              if (c.kind == 'Foto')
+              ClueTitle(k),
+              Text(k.kind, style: AppText.caption),
+              if (k.kind == 'Foto')
                 Container(
                   height: 120,
                   margin: const EdgeInsets.symmetric(vertical: AppSpace.md),
@@ -106,18 +113,18 @@ class _BuktiTab extends StatelessWidget {
                   child: const Icon(Icons.photo_camera_outlined, size: 56, color: AppColors.muted),
                 ),
               const Gap(AppSpace.sm),
-              Text(c.detail, style: AppText.body),
+              Text(k.detail, style: AppText.body),
             ]),
           )
-        else if (c.answer != null)
-          _CodeCard(c),
+        else if (k.answer != null)
+          _CodeCard(k),
       const CaseCard(
         locked: true,
         child: Row(children: [
           Icon(Icons.search_rounded, color: AppColors.muted),
           Gap(AppSpace.md),
           Expanded(
-            child: Text('Masih ada petunjuk tersembunyi. Tanyai saksi di tab Saksi.',
+            child: Text('Masih ada bukti tersembunyi. Tanyai saksi di tab Saksi, atau pecahkan kode.',
                 style: AppText.small),
           ),
         ]),
@@ -145,7 +152,7 @@ class _CodeCardState extends State<_CodeCard> {
   }
 
   void _try() {
-    if (game.tryCode(_c.text)) {
+    if (game.tryCode(widget.clue.id, _c.text)) {
       showMsg(context, 'Kode terbuka. Bukti baru ditambahkan.');
     } else {
       setState(() => _err = 'Belum tepat. Coba geser huruf lagi.');
@@ -182,29 +189,30 @@ class _SaksiTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = game.current;
     return ListView(padding: _pad, children: [
-      for (var i = 0; i < witnesses.length; i++)
+      for (var i = 0; i < c.witnesses.length; i++)
         CaseCard(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               const Icon(Icons.record_voice_over, color: AppColors.detectiveGold),
               const Gap(AppSpace.sm),
-              Expanded(child: Text(witnesses[i].name, style: AppText.title)),
+              Expanded(child: Text(c.witnesses[i].name, style: AppText.title)),
             ]),
             const Gap(AppSpace.md),
             if (game.asked.contains(i)) ...[
-              Text(witnesses[i].statement, style: AppText.body),
+              Text(c.witnesses[i].statement, style: AppText.body),
               const Gap(AppSpace.md),
-              Text('Bukti baru: ${clueOf(witnesses[i].unlockClue).title}', style: AppText.label),
+              Text('Bukti baru: ${c.clue(c.witnesses[i].unlockClue).title}', style: AppText.label),
             ] else ...[
               const Text('Belum ditanyai.', style: AppText.small),
               const Gap(AppSpace.md),
               PrimaryButton(
-                label: 'Tanyai ${witnesses[i].name.split(' ').first}',
+                label: 'Tanyai ${c.witnesses[i].name.split(', ').first}',
                 icon: Icons.question_answer_rounded,
                 onPressed: () {
                   game.ask(i);
-                  showMsg(context, 'Bukti baru: ${clueOf(witnesses[i].unlockClue).title}');
+                  showMsg(context, 'Bukti baru: ${c.clue(c.witnesses[i].unlockClue).title}');
                 },
               ),
             ],
@@ -214,65 +222,73 @@ class _SaksiTab extends StatelessWidget {
   }
 }
 
-class _TeoriTab extends StatefulWidget {
-  const _TeoriTab();
+class _PapanTab extends StatelessWidget {
+  const _PapanTab();
 
-  @override
-  State<_TeoriTab> createState() => _TeoriTabState();
-}
-
-class _TeoriTabState extends State<_TeoriTab> {
-  String? _msg;
-
-  void _link() {
+  void _link(BuildContext context) {
     final err = game.link();
-    setState(() => _msg = err);
-    if (err == null) showMsg(context, 'Hubungan ditemukan. Lihat di bawah.');
+    showMsg(context, err ?? 'Hubungan ditemukan. Tali merah terpasang.', error: err != null);
+  }
+
+  void _insights(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppColors.panelRaised,
+      builder: (_) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(AppSpace.xl, 0, AppSpace.xl, AppSpace.xl),
+          children: [
+            const Text('Temuan hubungan', style: AppText.h1),
+            const Gap(AppSpace.md),
+            if (game.insights.isEmpty)
+              const Text('Belum ada. Pilih dua kartu di papan lalu tekan Hubungkan.', style: AppText.small),
+            for (final t in game.insights)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.link_rounded, color: AppColors.stringRed),
+                  const Gap(AppSpace.sm),
+                  Expanded(child: Text(t, style: AppText.body)),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return ListView(padding: _pad, children: [
-      const Text('Pilih dua bukti untuk menguji hubungannya.', style: AppText.small),
-      const Gap(AppSpace.md),
-      Wrap(spacing: AppSpace.sm, runSpacing: AppSpace.xs, children: [
-        for (final id in game.found)
-          FilterChip(
-            avatar: Icon(kindIcon(clueOf(id).kind), size: AppSpace.xl - AppSpace.xs),
-            label: Text(clueOf(id).title),
-            selected: game.picks.contains(id),
-            onSelected: (_) {
-              setState(() => _msg = null);
-              game.togglePick(id);
-            },
-          ),
-      ]),
-      const Gap(AppSpace.lg),
-      PrimaryButton(
-        label: 'Hubungkan',
-        icon: Icons.link_rounded,
-        onPressed: game.picks.length == 2 ? _link : null,
+    final n = game.picks.length;
+    return Column(children: [
+      const Padding(
+        padding: EdgeInsets.fromLTRB(AppSpace.lg, AppSpace.md, AppSpace.lg, AppSpace.sm),
+        child: Text('Geser kartu sesuka hati. Ketuk dua kartu, lalu hubungkan dengan tali merah.',
+            style: AppText.small),
       ),
-      if (_msg != null)
-        Padding(padding: const EdgeInsets.only(top: AppSpace.sm), child: Text(_msg!, style: AppText.error)),
-      const Gap(AppSpace.lg),
-      if (game.insights.isEmpty)
-        const CaseCard(
-          locked: true,
-          child: Text('Belum ada hubungan. Mulai dengan menghubungkan dua bukti.', style: AppText.small),
-        ),
-      for (final t in game.insights)
-        CaseCard(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Row(children: [
-              Icon(Icons.link_rounded, color: AppColors.detectiveGold, size: AppSpace.xl - AppSpace.xs),
-              Gap(AppSpace.sm),
-              Text('Hubungan ditemukan', style: AppText.label),
-            ]),
-            const Gap(AppSpace.xs),
-            Text(t, style: AppText.body),
-          ]),
-        ),
+      const Expanded(
+        child: Padding(padding: EdgeInsets.symmetric(horizontal: AppSpace.lg), child: EvidenceBoard()),
+      ),
+      Padding(
+        padding: _pad,
+        child: Row(children: [
+          Expanded(
+            child: PrimaryButton(
+              label: 'Hubungkan ($n/2)',
+              icon: Icons.link_rounded,
+              onPressed: n == 2 ? () => _link(context) : null,
+            ),
+          ),
+          const Gap(AppSpace.sm),
+          OutlinedButton.icon(
+            onPressed: () => _insights(context),
+            icon: const Icon(Icons.list_alt_rounded),
+            label: Text('Temuan (${game.insights.length})'),
+          ),
+        ]),
+      ),
     ]);
   }
 }
@@ -404,18 +420,19 @@ class _KesimpulanTabState extends State<_KesimpulanTab> {
 
   @override
   Widget build(BuildContext context) {
+    final c = game.current;
     return ListView(padding: _pad, children: [
       CaseCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Siapa pelakunya?', style: AppText.title),
-          for (final e in suspects.entries)
+          for (final e in c.suspects.entries)
             _choice(e.value, game.suspect == e.key, () => game.choose(s: e.key)),
         ]),
       ),
       CaseCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Apa motifnya?', style: AppText.title),
-          for (final e in motifs.entries)
+          for (final e in c.motifs.entries)
             _choice(e.value, game.motif == e.key, () => game.choose(m: e.key)),
         ]),
       ),
@@ -427,7 +444,7 @@ class _KesimpulanTabState extends State<_KesimpulanTab> {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               controlAffinity: ListTileControlAffinity.leading,
-              title: Text(clueOf(id).title, style: AppText.body),
+              title: Text(c.clue(id).title, style: AppText.body),
               value: game.evidence.contains(id),
               onChanged: (_) => game.toggleEvidence(id),
             ),

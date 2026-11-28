@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_text_styles.dart';
 import 'package:app/data/case_data.dart';
 import 'package:app/state/game_state.dart';
 import 'package:app/widgets/case_card.dart';
+import 'package:app/widgets/difficulty_badge.dart';
 import 'package:app/widgets/primary_button.dart';
 import 'package:flutter/material.dart';
 
@@ -13,11 +14,20 @@ class LobbyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = game.current;
     final players = [game.name, ...bots.map((b) => b[0])];
     return Scaffold(
       appBar: AppBar(title: Text('Ruangan ${game.room}')),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(AppSpace.xl), children: [
+          CaseCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [DifficultyBadge(c.level)]),
+              const Gap(AppSpace.sm),
+              Text(c.title, style: AppText.title),
+              Text(c.place, style: AppText.caption),
+            ]),
+          ),
           CaseCard(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Pemain di ruangan', style: AppText.title),

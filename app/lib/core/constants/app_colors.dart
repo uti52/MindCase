@@ -20,4 +20,5 @@ abstract final class AppColors {
   static const borderStrong = Color(0xFF6F86A4); // batas input, kontras >= 3:1
   static const errorText = Color(0xFFE58A8A); // teks galat, kontras 5,5:1
   static const successText = Color(0xFF7FD1B0); // teks sukses, kontras 9:1
+  static const stringRed = Color(0xFFE5645F); // tali merah di papan bukti (dekoratif)
 }
