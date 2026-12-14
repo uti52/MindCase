@@ -1,72 +1,98 @@
-import 'package:app/core/constants/app_spacing.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../core/constants/app_colors.dart';
 
-/// Field dengan label tetap (bukan hanya hint), pesan galat, dan tombol
-/// tampilkan/sembunyikan untuk kata sandi.
 class CustomTextField extends StatefulWidget {
   const CustomTextField({
+    super.key,
     required this.controller,
     required this.label,
     this.hint,
-    this.errorText,
     this.obscure = false,
     this.keyboardType,
     this.textInputAction,
+    this.errorText,
     this.onSubmitted,
-    this.onChanged,
+    this.autofillHints,
     this.maxLength,
     this.inputFormatters,
-    this.autofillHints,
-    super.key,
   });
 
   final TextEditingController controller;
   final String label;
-  final String? hint, errorText;
+  final String? hint;
   final bool obscure;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
-  final ValueChanged<String>? onSubmitted, onChanged;
+  final String? errorText;
+  final ValueChanged<String>? onSubmitted;
+  final Iterable<String>? autofillHints;
   final int? maxLength;
   final List<TextInputFormatter>? inputFormatters;
-  final Iterable<String>? autofillHints;
 
   @override
-  State<CustomTextField> createState() => _CustomTextFieldState();
+  State<CustomTextField> createState() =>
+      _CustomTextFieldState();
 }
 
 class _CustomTextFieldState extends State<CustomTextField> {
-  late bool _hide = widget.obscure;
+  late bool hidden;
+
+  @override
+  void initState() {
+    super.initState();
+    hidden = widget.obscure;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: widget.controller,
-      obscureText: _hide,
-      keyboardType: widget.keyboardType,
-      textInputAction: widget.textInputAction,
-      onSubmitted: widget.onSubmitted,
-      onChanged: widget.onChanged,
-      maxLength: widget.maxLength,
-      inputFormatters: widget.inputFormatters,
-      autofillHints: widget.autofillHints,
-      decoration: InputDecoration(
-        labelText: widget.label,
-        hintText: widget.hint,
-        errorText: widget.errorText,
-        errorMaxLines: 3,
-        counterText: '',
-        suffixIcon: widget.obscure
-            ? IconButton(
-                tooltip: _hide ? 'Tampilkan kata sandi' : 'Sembunyikan kata sandi',
-                icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                onPressed: () => setState(() => _hide = !_hide),
-              )
-            : null,
-        contentPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpace.lg, vertical: AppSpace.lg),
-      ),
+    final colors = Theme.of(context).colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          widget.label,
+          style: TextStyle(
+            color: colors.onSurface,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+
+        const SizedBox(height: 9),
+
+        TextField(
+          controller: widget.controller,
+          obscureText: hidden,
+          keyboardType: widget.keyboardType,
+          textInputAction: widget.textInputAction,
+          onSubmitted: widget.onSubmitted,
+          autofillHints: widget.autofillHints,
+          maxLength: widget.maxLength,
+          inputFormatters: widget.inputFormatters,
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            errorText: widget.errorText,
+            prefixIcon: widget.obscure
+                ? const Icon(Icons.lock_outline)
+                : null,
+            suffixIcon: widget.obscure
+                ? IconButton(
+                    icon: Icon(
+                      hidden
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                    onPressed: () {
+                      setState(() => hidden = !hidden);
+                    },
+                  )
+                : null,
+          ),
+        ),
+      ],
     );
   }
 }

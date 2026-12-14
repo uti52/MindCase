@@ -1,12 +1,11 @@
-import 'package:app/core/constants/app_spacing.dart';
-import 'package:app/core/router/app_router.dart';
-import 'package:app/core/theme/app_text_styles.dart';
-import 'package:app/services/auth_service.dart';
-import 'package:app/state/game_state.dart';
-import 'package:app/widgets/auth_shell.dart';
-import 'package:app/widgets/custom_text_field.dart';
-import 'package:app/widgets/primary_button.dart';
+
 import 'package:flutter/material.dart';
+import '../../core/router/app_router.dart';
+import '../../core/constants/app_colors.dart';
+import '../../services/auth_service.dart';
+import '../../state/game_state.dart';
+import '../../widgets/auth_shell.dart';
+import '../../widgets/custom_text_field.dart';
 
 class Login3 extends StatefulWidget {
   const Login3({super.key});
@@ -16,69 +15,128 @@ class Login3 extends StatefulWidget {
 }
 
 class _Login3State extends State<Login3> {
-  late final _email = TextEditingController(text: auth.rememberedEmail ?? '');
-  final _pass = TextEditingController();
-  late bool _remember = auth.rememberedEmail != null;
-  Map<String, String> _err = {};
+  final email = TextEditingController();
+  final password = TextEditingController();
+
+  bool loading = false;
+  Map<String, String> errors = {};
+
+  Future<void> submit() async {
+    if (loading) return;
+
+    setState(() {
+      loading = true;
+      errors = {};
+    });
+
+    final result = await auth.login(
+      email.text,
+      password.text,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      loading = false;
+      errors = result;
+    });
+
+    if (result.isEmpty) {
+      game.name = auth.displayName;
+
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRouter.home,
+        (_) => false,
+      );
+    }
+  }
 
   @override
   void dispose() {
-    _email.dispose();
-    _pass.dispose();
+    email.dispose();
+    password.dispose();
     super.dispose();
-  }
-
-  void _submit() {
-    final err = auth.login(_email.text, _pass.text, remember: _remember);
-    setState(() => _err = err);
-    if (err.isEmpty) {
-      game.name = auth.displayName;
-      Navigator.pushNamedAndRemoveUntil(context, AppRouter.home, (_) => false);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     return AuthShell(
-      title: 'Masuk ke akunmu',
-      subtitle: 'Lanjutkan penyelidikanmu.',
+      title: 'Welcome back.',
+      subtitle: 'Masuk untuk melanjutkan investigasimu.',
       children: [
         CustomTextField(
-          controller: _email,
-          label: 'Email',
+          controller: email,
+          label: 'Alamat email',
           hint: 'nama@email.com',
           keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.email],
-          errorText: _err['email'],
+          errorText: errors['email'],
         ),
-        const Gap(AppSpace.lg),
+
+        const SizedBox(height: 20),
+
         CustomTextField(
-          controller: _pass,
+          controller: password,
           label: 'Kata sandi',
+          hint: 'Masukkan kata sandi',
           obscure: true,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _submit(),
-          autofillHints: const [AutofillHints.password],
-          errorText: _err['password'],
+          errorText: errors['password'],
+          onSubmitted: (_) => submit(),
         ),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: const Text('Ingat email saya', style: AppText.body),
-          value: _remember,
-          onChanged: (v) => setState(() => _remember = v ?? false),
-        ),
-        const Gap(AppSpace.sm),
-        PrimaryButton(label: 'Masuk', icon: Icons.login_rounded, onPressed: _submit),
-        const Gap(AppSpace.lg),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Text('Belum punya akun?', style: AppText.small),
-          TextButton(
-            onPressed: () => Navigator.pushReplacementNamed(context, AppRouter.register),
-            child: const Text('Daftar'),
+
+        if (errors['general'] != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            errors['general']!,
+            style: const TextStyle(color: Colors.red),
           ),
-        ]),
+        ],
+
+        const SizedBox(height: 26),
+
+        FilledButton(
+          onPressed: loading ? null : submit,
+          child: loading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
+                )
+              : const Text(
+                  'Masuk',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                ),
+        ),
+
+        const SizedBox(height: 20),
+
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            const Text(
+              'Belum punya akun?',
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            TextButton(
+              onPressed: loading
+                  ? null
+                  : () {
+                      Navigator.pushReplacementNamed(
+                        context,
+                        AppRouter.register,
+                      );
+                    },
+              child: const Text('Daftar sekarang'),
+            ),
+          ],
+        ),
       ],
     );
   }

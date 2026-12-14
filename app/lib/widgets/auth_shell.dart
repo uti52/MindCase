@@ -1,10 +1,8 @@
-import 'package:app/core/constants/app_colors.dart';
-import 'package:app/core/constants/app_spacing.dart';
-import 'package:app/core/theme/app_text_styles.dart';
-import 'package:app/widgets/noir_artwork.dart';
-import 'package:flutter/material.dart';
 
-/// Shared editorial masthead for welcome, sign-in and registration screens.
+import 'package:flutter/material.dart';
+import '../core/constants/app_colors.dart';
+import '../core/theme/app_theme.dart';
+
 class AuthShell extends StatelessWidget {
   const AuthShell({
     required this.title,
@@ -21,65 +19,123 @@ class AuthShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: showBack ? AppBar(leading: const BackButton()) : null,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-          colors: [Color(0xFF1B2521), AppColors.midnightNavy], stops: [0, .46])),
-        child: SafeArea(
+    return Theme(
+      data: AppTheme.light,
+      child: Scaffold(
+        backgroundColor: AppColors.peach,
+        appBar: showBack
+            ? AppBar(
+                backgroundColor: AppColors.peach,
+                foregroundColor: AppColors.black,
+                elevation: 0,
+              )
+            : null,
+        body: SafeArea(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 500),
+              constraints: const BoxConstraints(maxWidth: 460),
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(AppSpace.xl, AppSpace.lg, AppSpace.xl, AppSpace.xxxl),
+                padding: const EdgeInsets.all(24),
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
+                  const SizedBox(height: 20),
+
+                  Center(
                     child: Container(
-                      height: 224,
+                      width: 76,
+                      height: 76,
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                          colors: [Color(0xFF3C4940), Color(0xFF202B26), Color(0xFF141C19)]),
-                        border: Border.all(color: AppColors.detectiveGold.withValues(alpha: .36)),
+                        color: AppColors.black,
+                        borderRadius: BorderRadius.circular(22),
                       ),
-                      child: Stack(children: [
-                        const Positioned(right: -12, bottom: -8, width: 205, height: 220, child: NoirArtwork(opacity: .9)),
-                        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-                          begin: Alignment.centerLeft, end: Alignment.centerRight,
-                          colors: [AppColors.heroBottom.withValues(alpha: .02), AppColors.heroBottom.withValues(alpha: .28), Colors.transparent],
-                        )))),
-                        Padding(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Row(children: [
-                            Container(width: 34, height: 34, decoration: BoxDecoration(color: AppColors.detectiveGold, borderRadius: BorderRadius.circular(9)),
-                              child: const Icon(Icons.fingerprint_rounded, color: AppColors.ink, size: 22)),
-                            const SizedBox(width: 9),
-                            Text('MINDCASE', style: AppText.title.copyWith(letterSpacing: 2, fontSize: 14)),
-                            const Spacer(),
-                            Text('EST. 2026', style: AppText.mono.copyWith(fontSize: 7.5)),
-                          ]),
-                          const Spacer(),
-                          Text('THE TRUTH IS', style: AppText.mono.copyWith(color: AppColors.goldSoft, fontSize: 8)),
-                          const SizedBox(height: 4),
-                          Text('IN THE\nDETAILS.', style: AppText.display.copyWith(fontSize: 36, height: .98)),
-                          const SizedBox(height: 9),
-                          Container(width: 43, height: 2, color: AppColors.rust),
-                        ])),
-                        Positioned(right: 14, top: 15, child: Transform.rotate(angle: .1, child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-                          decoration: BoxDecoration(border: Border.all(color: AppColors.stringRed.withValues(alpha: .8)), borderRadius: BorderRadius.circular(4)),
-                          child: Text('CONFIDENTIAL', style: AppText.mono.copyWith(color: AppColors.errorText, fontSize: 7)),
-                        ))),
-                      ]),
+                      child: const Icon(
+                        Icons.fingerprint_rounded,
+                        size: 48,
+                        color: AppColors.peach,
+                      ),
                     ),
                   ),
-                  const Gap(AppSpace.xl),
-                  Semantics(header: true, child: Text(title, style: AppText.h1)),
-                  if (subtitle != null) ...[
-                    const Gap(AppSpace.sm),
-                    Text(subtitle!, style: AppText.small),
-                  ],
-                  const Gap(AppSpace.xl),
-                  ...children,
+
+                  const SizedBox(height: 16),
+
+                  const Text(
+                    'MindCase.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.black,
+                      fontSize: 34,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -1.5,
+                    ),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  const Text(
+                    'Every clue has a story.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 13,
+                    ),
+                  ),
+
+                  const SizedBox(height: 36),
+
+                  Container(
+                    padding: const EdgeInsets.all(26),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x16000000),
+                          blurRadius: 30,
+                          offset: Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          title,
+                          style: const TextStyle(
+                            color: AppColors.black,
+                            fontSize: 27,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.8,
+                          ),
+                        ),
+
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            subtitle!,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 14,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+
+                        const SizedBox(height: 28),
+                        ...children,
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 30),
+
+                  const Text(
+                    'MINDCASE — INVESTIGATE THE UNKNOWN',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10,
+                      letterSpacing: 1.2,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),

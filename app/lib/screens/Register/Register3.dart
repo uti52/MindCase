@@ -1,12 +1,9 @@
-import 'package:app/core/constants/app_colors.dart';
-import 'package:app/core/constants/app_spacing.dart';
-import 'package:app/core/router/app_router.dart';
-import 'package:app/core/theme/app_text_styles.dart';
-import 'package:app/services/auth_service.dart';
-import 'package:app/state/game_state.dart';
-import 'package:app/widgets/auth_shell.dart';
-import 'package:app/widgets/primary_button.dart';
+
 import 'package:flutter/material.dart';
+import '../../core/router/app_router.dart';
+import '../../core/constants/app_colors.dart';
+import '../../services/auth_service.dart';
+import '../../widgets/auth_shell.dart';
 
 class Register3 extends StatelessWidget {
   const Register3({super.key});
@@ -15,22 +12,37 @@ class Register3 extends StatelessWidget {
   Widget build(BuildContext context) {
     return AuthShell(
       showBack: false,
-      title: 'Akun berhasil dibuat',
-      subtitle: 'Selamat datang, detektif ${auth.displayName}.',
+      title: 'You are in!',
+      subtitle: 'Selamat datang, ${auth.displayName}.',
       children: [
-        const Center(
-          child: Icon(Icons.verified_rounded, size: 88, color: AppColors.successText),
+        const Icon(
+          Icons.check_circle_outline_rounded,
+          color: AppColors.orange,
+          size: 100,
         ),
-        const Gap(AppSpace.xl),
-        const Text('Kasus pertamamu sudah menunggu.', style: AppText.body),
-        const Gap(AppSpace.xl),
-        PrimaryButton(
-          label: 'Mulai bermain',
-          icon: Icons.play_arrow_rounded,
+
+        const SizedBox(height: 24),
+
+        const Text(
+          'Akun berhasil dibuat. Kasus pertamamu sudah menunggu.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.black,
+            height: 1.5,
+          ),
+        ),
+
+        const SizedBox(height: 24),
+
+        FilledButton(
           onPressed: () {
-            game.name = auth.displayName;
-            Navigator.pushNamedAndRemoveUntil(context, AppRouter.home, (_) => false);
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRouter.home,
+              (_) => false,
+            );
           },
+          child: const Text('Mulai Investigasi'),
         ),
       ],
     );

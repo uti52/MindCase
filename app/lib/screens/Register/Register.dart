@@ -1,11 +1,10 @@
-import 'package:app/core/constants/app_spacing.dart';
-import 'package:app/core/router/app_router.dart';
-import 'package:app/core/theme/app_text_styles.dart';
-import 'package:app/services/auth_service.dart';
-import 'package:app/widgets/auth_shell.dart';
-import 'package:app/widgets/custom_text_field.dart';
-import 'package:app/widgets/primary_button.dart';
+
 import 'package:flutter/material.dart';
+import '../../core/router/app_router.dart';
+import '../../services/auth_service.dart';
+import '../../state/game_state.dart';
+import '../../widgets/auth_shell.dart';
+import '../../widgets/custom_text_field.dart';
 
 class Register extends StatefulWidget {
   const Register({super.key});
@@ -15,69 +14,136 @@ class Register extends StatefulWidget {
 }
 
 class _RegisterState extends State<Register> {
-  final _email = TextEditingController();
-  final _pass = TextEditingController();
-  final _confirm = TextEditingController();
-  Map<String, String> _err = {};
+  final name = TextEditingController();
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final confirm = TextEditingController();
+
+  bool loading = false;
+  Map<String, String> errors = {};
+
+  Future<void> register() async {
+    if (loading) return;
+
+    setState(() {
+      loading = true;
+      errors = {};
+    });
+
+    final result = await auth.register(
+      name.text,
+      email.text,
+      password.text,
+      confirm.text,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      loading = false;
+      errors = result;
+    });
+
+    if (result.isEmpty) {
+      game.name = auth.displayName;
+
+      Navigator.pushNamedAndRemoveUntil(
+        context,
+        AppRouter.register3,
+        (_) => false,
+      );
+    }
+  }
 
   @override
   void dispose() {
-    _email.dispose();
-    _pass.dispose();
-    _confirm.dispose();
+    name.dispose();
+    email.dispose();
+    password.dispose();
+    confirm.dispose();
     super.dispose();
-  }
-
-  void _next() {
-    final err = auth.startRegister(_email.text, _pass.text, _confirm.text);
-    setState(() => _err = err);
-    if (err.isEmpty) Navigator.pushNamed(context, AppRouter.register2);
   }
 
   @override
   Widget build(BuildContext context) {
     return AuthShell(
-      title: 'Buat akunmu',
-      subtitle: 'Langkah 1 dari 2: isi data akun.',
+      title: 'Join the case.',
+      subtitle: 'Mulai perjalananmu sebagai detektif.',
       children: [
         CustomTextField(
-          controller: _email,
-          label: 'Email',
+          controller: name,
+          label: 'Nama detektif',
+          hint: 'Nama lengkap',
+          errorText: errors['name'],
+        ),
+
+        const SizedBox(height: 18),
+
+        CustomTextField(
+          controller: email,
+          label: 'Alamat email',
           hint: 'nama@email.com',
           keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.email],
-          errorText: _err['email'],
+          errorText: errors['email'],
         ),
-        const Gap(AppSpace.lg),
+
+        const SizedBox(height: 18),
+
         CustomTextField(
-          controller: _pass,
+          controller: password,
           label: 'Kata sandi',
+          hint: 'Minimal 8 karakter',
           obscure: true,
-          textInputAction: TextInputAction.next,
-          errorText: _err['password'],
+          errorText: errors['password'],
         ),
-        const Gap(AppSpace.xs),
-        const Text('Minimal 8 karakter.', style: AppText.caption),
-        const Gap(AppSpace.lg),
+
+        const SizedBox(height: 18),
+
         CustomTextField(
-          controller: _confirm,
-          label: 'Ulangi kata sandi',
+          controller: confirm,
+          label: 'Konfirmasi kata sandi',
+          hint: 'Ulangi kata sandi',
           obscure: true,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _next(),
-          errorText: _err['confirm'],
+          errorText: errors['confirm'],
         ),
-        const Gap(AppSpace.xl),
-        PrimaryButton(label: 'Lanjut', onPressed: _next),
-        const Gap(AppSpace.lg),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const Text('Sudah punya akun?', style: AppText.small),
-          TextButton(
-            onPressed: () => Navigator.pushReplacementNamed(context, AppRouter.login3),
-            child: const Text('Masuk'),
+
+        if (errors['general'] != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            errors['general']!,
+            style: const TextStyle(color: Colors.red),
           ),
-        ]),
+        ],
+
+        const SizedBox(height: 26),
+
+        FilledButton(
+          onPressed: loading ? null : register,
+          child: loading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
+                )
+              : const Text('Buat Akun'),
+        ),
+
+        const SizedBox(height: 14),
+
+        TextButton(
+          onPressed: loading
+              ? null
+              : () {
+                  Navigator.pushReplacementNamed(
+                    context,
+                    AppRouter.login3,
+                  );
+                },
+          child: const Text('Sudah punya akun? Masuk'),
+        ),
       ],
     );
   }
