@@ -1,5 +1,7 @@
-import 'package:app/core/constants/app_spacing.dart';
+import 'package:app/core/theme/app_spacing.dart';
 import 'package:flutter/material.dart';
+
+import '../core/theme/app_theme.dart';
 
 /// Tombol aksi utama. Gaya diambil dari AppTheme. [onPressed] null = nonaktif.
 class PrimaryButton extends StatelessWidget {
@@ -20,7 +22,10 @@ class PrimaryButton extends StatelessWidget {
       width: double.infinity,
       child: FilledButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon ?? Icons.arrow_forward_rounded, size: AppSpace.xl - AppSpace.xs),
+        icon: Icon(
+          icon ?? Icons.arrow_forward_rounded,
+          size: AppSpace.xl - AppSpace.xs,
+        ),
         label: Text(label),
       ),
     );
@@ -46,7 +51,10 @@ class SecondaryButton extends StatelessWidget {
       width: double.infinity,
       child: OutlinedButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon ?? Icons.arrow_forward_rounded, size: AppSpace.xl - AppSpace.xs),
+        icon: Icon(
+          icon ?? Icons.arrow_forward_rounded,
+          size: AppSpace.xl - AppSpace.xs,
+        ),
         label: Text(label),
       ),
     );

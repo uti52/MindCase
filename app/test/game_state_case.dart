@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('GameState', () {
     late GameState state;
-    setUp(() { state = GameState(); });
+    setUp(() {
+      state = GameState();
+    });
 
     test('start resets progress and loads initial clues', () {
       state.start();

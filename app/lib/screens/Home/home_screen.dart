@@ -1,429 +1,498 @@
-import 'package:app/core/constants/app_colors.dart';
-import 'package:app/core/router/app_router.dart';
-import 'package:app/core/theme/app_text_styles.dart';
-import 'package:app/data/case_data.dart';
-import 'package:app/services/auth_service.dart';
-import 'package:app/state/game_state.dart';
-import 'package:app/widgets/case_card.dart';
-import 'package:app/widgets/custom_text_field.dart';
-import 'package:app/widgets/difficulty_badge.dart';
-import 'package:app/widgets/noir_artwork.dart';
-import 'package:app/widgets/primary_button.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+
+import '../../core/constants/app_colors.dart';
+import '../../core/router/app_router.dart';
+import '../../core/theme/app_text_styles.dart';
+import '../../data/case_data.dart';
+import '../../services/auth_service.dart';
+import '../../state/game_state.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _room = TextEditingController();
-  String? _roomError;
-  Difficulty? _filter;
+  Difficulty? selectedDifficulty;
 
-  @override
-  void dispose() {
-    _room.dispose();
-    super.dispose();
+  List<CaseFile> get filteredCases {
+    if (selectedDifficulty == null) return allCases;
+
+    return allCases.where((c) => c.level == selectedDifficulty).toList();
   }
 
-  void _join() {
-    if (game.joinRoom(_room.text)) {
-      setState(() => _roomError = null);
+  void openCase(CaseFile c) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.divider,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: BoxDecoration(
+                    color: AppColors.navy,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(c.icon, size: 90, color: AppColors.orange),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  'CASE FILE / ${c.id.toUpperCase()}',
+                  style: AppText.courier(size: 12),
+                ),
+                const SizedBox(height: 8),
+                Text(c.title, style: AppText.special(size: 28)),
+                const SizedBox(height: 8),
+                Text(
+                  '${c.place} • ${c.level.label}',
+                  style: AppText.inter(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 20),
+                Text(c.intro, style: AppText.inter()),
+                const SizedBox(height: 24),
+                Text(
+                  '${c.clues.length} bukti • '
+                  '${c.witnesses.length} saksi',
+                  style: AppText.inter(weight: FontWeight.w600),
+                ),
+                const SizedBox(height: 24),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.orange,
+                    foregroundColor: AppColors.navy,
+                    minimumSize: const Size(0, 50),
+                  ),
+                  onPressed: () {
+                    game.selectCase(c);
+                    game.room = '';
+                    game.start();
+
+                    Navigator.pop(sheetContext);
+                    Navigator.pushNamed(context, AppRouter.play);
+                  },
+                  icon: const Icon(Icons.person_outline),
+                  label: const Text('Investigasi Solo'),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.navy,
+                    minimumSize: const Size(0, 50),
+                  ),
+                  onPressed: () {
+                    game.selectCase(c);
+                    game.createRoom();
+
+                    Navigator.pop(sheetContext);
+                    Navigator.pushNamed(context, AppRouter.lobby);
+                  },
+                  icon: const Icon(Icons.group_outlined),
+                  label: const Text('Buat Ruangan Tim'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> joinRoom() async {
+    final controller = TextEditingController();
+
+    final code = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: AppColors.white,
+          title: Text('Gabung Investigasi', style: AppText.courier(size: 22)),
+          content: TextField(
+            controller: controller,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Kode ruangan',
+              hintText: 'MC-1234',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext);
+              },
+              child: const Text('Batal'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, controller.text);
+              },
+              child: const Text('Gabung'),
+            ),
+          ],
+        );
+      },
+    );
+
+    controller.dispose();
+
+    if (code == null || !mounted) return;
+
+    if (game.joinRoom(code)) {
       Navigator.pushNamed(context, AppRouter.lobby);
     } else {
-      setState(() => _roomError = 'Gunakan format MC- diikuti 4 angka.');
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Kode ruangan tidak valid.')),
+      );
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final shown = allCases.where((c) => _filter == null || c.level == _filter).toList(growable: false);
-    return Scaffold(
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0xFF19221F), AppColors.midnightNavy], stops: [0, .38]),
+  Widget metric(String label, String value, IconData icon) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.divider),
+          borderRadius: BorderRadius.circular(12),
         ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: ListenableBuilder(
-                listenable: game,
-                builder: (context, _) => ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 44),
+        child: Column(
+          children: [
+            Icon(icon, color: AppColors.navy, size: 23),
+            const SizedBox(height: 10),
+            Text(value, style: AppText.courier(size: 25)),
+            const SizedBox(height: 4),
+            Text(label, style: AppText.inter(size: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget caseTile(CaseFile c, int index) {
+    final solved = game.solvedIds.contains(c.id);
+
+    return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Material(
+            color: AppColors.white,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => openCase(c),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.divider),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
                   children: [
-                    _TopBar(onLogout: () {
-                      auth.logout();
-                      Navigator.pushNamedAndRemoveUntil(context, AppRouter.login2, (_) => false);
-                    }),
-                    const SizedBox(height: 22),
-                    _HeroPanel(solved: game.solvedIds.length, total: allCases.length),
-                    const SizedBox(height: 17),
-                    _ProgressStrip(solved: game.solvedIds.length, total: allCases.length, score: game.totalScore),
-                    const SizedBox(height: 28),
-                    _ArchiveHeading(count: shown.length),
-                    const SizedBox(height: 14),
-                    _FilterRow(filter: _filter, onChanged: (v) => setState(() => _filter = v)),
-                    const SizedBox(height: 14),
-                    for (var i = 0; i < shown.length; i++) _CaseTile(shown[i], index: i),
-                    const SizedBox(height: 8),
-                    _CoopPanel(controller: _room, error: _roomError, onJoin: _join),
-                    const SizedBox(height: 24),
-                    Center(child: Text('MINDCASE  /  EVERY DETAIL HAS A STORY',
-                      style: AppText.mono.copyWith(color: AppColors.muted, fontSize: 8.5))),
+                    Container(
+                      width: 65,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: AppColors.navy,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(c.icon, color: AppColors.orange, size: 33),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'FILE ${c.id.toUpperCase()}',
+                            style: AppText.inter(
+                              size: 10,
+                              weight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(c.title, style: AppText.special(size: 19)),
+                          const SizedBox(height: 6),
+                          Text(
+                            c.place,
+                            style: AppText.inter(
+                              size: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              Text(
+                                c.level.label,
+                                style: AppText.inter(
+                                  size: 11,
+                                  weight: FontWeight.w600,
+                                ),
+                              ),
+                              if (solved)
+                                Text(
+                                  'CASE CLOSED',
+                                  style: AppText.inter(
+                                    size: 10,
+                                    weight: FontWeight.w700,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: AppColors.orange),
                   ],
                 ),
               ),
             ),
           ),
-        ),
-      ),
-    );
+        )
+        .animate(
+          delay: Duration(milliseconds: (index * 70).clamp(0, 350).toInt()),
+        )
+        .fadeIn(duration: 350.ms)
+        .slideY(begin: .06, end: 0);
   }
-}
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.onLogout});
-  final VoidCallback onLogout;
-  @override
-  Widget build(BuildContext context) => Row(children: [
-    Container(
-      width: 42, height: 42,
-      decoration: BoxDecoration(color: AppColors.detectiveGold, borderRadius: BorderRadius.circular(13)),
-      child: const Icon(Icons.fingerprint_rounded, color: AppColors.ink, size: 27),
-    ),
-    const SizedBox(width: 11),
-    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('MINDCASE', style: AppText.title.copyWith(letterSpacing: 2.1, fontSize: 14)),
-      Text('PRIVATE INVESTIGATION OFFICE', style: AppText.mono.copyWith(fontSize: 7.5, color: AppColors.muted)),
-    ])),
-    Container(
-      decoration: BoxDecoration(color: AppColors.panel, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
-      child: IconButton(onPressed: onLogout, tooltip: 'Keluar', icon: const Icon(Icons.logout_rounded, size: 18, color: AppColors.muted)),
-    ),
-  ]);
-}
-
-class _HeroPanel extends StatelessWidget {
-  const _HeroPanel({required this.solved, required this.total});
-  final int solved, total;
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-    borderRadius: BorderRadius.circular(22),
-    child: Container(
-      constraints: const BoxConstraints(minHeight: 270),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Color(0xFF3A4840), Color(0xFF202B27), Color(0xFF141C1A)]),
-        border: Border.all(color: AppColors.detectiveGold.withValues(alpha: .36)),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: AppColors.shadow, blurRadius: 22, offset: Offset(0, 12))],
-      ),
-      child: Stack(children: [
-        const Positioned(right: -5, bottom: -4, width: 218, height: 228, child: NoirArtwork(opacity: .88)),
-        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight,
-            colors: [AppColors.heroBottom.withValues(alpha: .02), AppColors.heroBottom.withValues(alpha: .28), Colors.transparent]),
-        ))),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(21, 20, 18, 19),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              _Stamp(label: 'FIELD NOTES  /  01'),
-              const Spacer(),
-              const Icon(Icons.nights_stay_outlined, color: AppColors.goldSoft, size: 19),
-            ]),
-            const SizedBox(height: 27),
-            SizedBox(width: 245, child: Text('Kebenaran\nbersembunyi\ndi detail kecil.', style: AppText.display.copyWith(fontSize: 34))),
-            const SizedBox(height: 10),
-            SizedBox(width: 230, child: Text('Baca petunjuknya. Pertanyakan alibinya. Susun ceritanya.',
-              style: AppText.small.copyWith(color: const Color(0xFFD1C8B7), fontSize: 11.5))),
-            const SizedBox(height: 23),
-            Row(children: [
-              const Icon(Icons.circle, size: 6, color: AppColors.successText),
-              const SizedBox(width: 7),
-              Text('$solved / $total FILES CLOSED', style: AppText.mono.copyWith(fontSize: 8.5)),
-            ]),
-            const SizedBox(height: 8),
-            SizedBox(width: 190, child: ClipRRect(borderRadius: BorderRadius.circular(5), child: LinearProgressIndicator(
-              value: total == 0 ? 0 : solved / total, minHeight: 3,
-              backgroundColor: Colors.white.withValues(alpha: .13), color: AppColors.detectiveGold,
-            ))),
-          ]),
-        ),
-        Positioned(right: 15, top: 15, child: Transform.rotate(angle: .12, child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.stringRed.withValues(alpha: .75), width: 1.3),
-            borderRadius: BorderRadius.circular(5), color: AppColors.crimsonRed.withValues(alpha: .12)),
-          child: Text('CONFIDENTIAL', style: AppText.mono.copyWith(color: const Color(0xFFE58D7F), fontSize: 7)),
-        ))),
-      ]),
-    ),
-  );
-}
-
-class _Stamp extends StatelessWidget {
-  const _Stamp({required this.label});
-  final String label;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-    decoration: BoxDecoration(color: AppColors.detectiveGold.withValues(alpha: .12),
-      border: Border.all(color: AppColors.detectiveGold.withValues(alpha: .38)), borderRadius: BorderRadius.circular(5)),
-    child: Text(label, style: AppText.mono.copyWith(fontSize: 7.5)),
-  );
-}
-
-class _ProgressStrip extends StatelessWidget {
-  const _ProgressStrip({required this.solved, required this.total, required this.score});
-  final int solved, total, score;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(vertical: 13),
-    decoration: const BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: AppColors.border))),
-    child: Row(children: [
-      Expanded(child: _Metric(value: '$solved/$total', label: 'CASES CLOSED', icon: Icons.folder_special_outlined)),
-      Container(width: 1, height: 35, color: AppColors.border),
-      Expanded(child: _Metric(value: '$score', label: 'TOTAL POINTS', icon: Icons.workspace_premium_outlined)),
-      Container(width: 1, height: 35, color: AppColors.border),
-      const Expanded(child: _Metric(value: '24/7', label: 'ON THE CASE', icon: Icons.access_time_rounded)),
-    ]),
-  );
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.value, required this.label, required this.icon});
-  final String value, label;
-  final IconData icon;
-  @override
-  Widget build(BuildContext context) => Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-    Icon(icon, size: 17, color: AppColors.detectiveGold),
-    const SizedBox(width: 7),
-    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(value, style: AppText.title.copyWith(fontSize: 15)),
-      Text(label, style: AppText.mono.copyWith(fontSize: 7, color: AppColors.muted)),
-    ]),
-  ]);
-}
-
-class _ArchiveHeading extends StatelessWidget {
-  const _ArchiveHeading({required this.count});
-  final int count;
-  @override
-  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('THE ARCHIVE', style: AppText.mono.copyWith(color: AppColors.rust)),
-      const SizedBox(height: 5),
-      Text('Berkas investigasi', style: AppText.h1),
-    ])),
-    Text('$count FILES', style: AppText.mono.copyWith(color: AppColors.muted)),
-  ]);
-}
-
-class _FilterRow extends StatelessWidget {
-  const _FilterRow({required this.filter, required this.onChanged});
-  final Difficulty? filter;
-  final ValueChanged<Difficulty?> onChanged;
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(children: [
-      _FilterPill(label: 'Semua', selected: filter == null, onTap: () => onChanged(null)),
-      for (final d in Difficulty.values)
-        _FilterPill(label: d.label, selected: filter == d, onTap: () => onChanged(d)),
-    ]),
-  );
-}
-
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({required this.label, required this.selected, required this.onTap});
-  final String label; final bool selected; final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(right: 7),
-    child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(30), child: AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      decoration: BoxDecoration(color: selected ? AppColors.detectiveGold : AppColors.panel,
-        borderRadius: BorderRadius.circular(30), border: Border.all(color: selected ? AppColors.detectiveGold : AppColors.border)),
-      child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
-        color: selected ? AppColors.ink : AppColors.muted)),
-    )),
-  );
-}
-
-class _CaseTile extends StatelessWidget {
-  const _CaseTile(this.c, {required this.index});
-  final CaseFile c; final int index;
   @override
   Widget build(BuildContext context) {
-    final solved = game.solvedIds.contains(c.id);
-    final best = game.best[c.id];
-    final accent = levelColor(c.level);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => openCaseSheet(context, c),
-          borderRadius: BorderRadius.circular(15),
-          child: Ink(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                colors: [AppColors.panelRaised, AppColors.panel]),
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: AppColors.border),
+    return Scaffold(
+      backgroundColor: AppColors.white,
+
+      appBar: AppBar(
+        backgroundColor: AppColors.navy,
+        foregroundColor: AppColors.white,
+        automaticallyImplyLeading: false,
+        title: Row(
+          children: [
+            const Icon(Icons.fingerprint, color: AppColors.orange, size: 30),
+            const SizedBox(width: 10),
+            Text(
+              'MINDCASE',
+              style: AppText.courier(size: 22, color: AppColors.white),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(11),
-              child: Row(children: [
-                _CaseCover(icon: c.icon, number: index + 1, accent: accent, solved: solved),
-                const SizedBox(width: 13),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(child: Text('FILE  ${c.id.toUpperCase()}', style: AppText.mono.copyWith(fontSize: 8, color: AppColors.rust))),
-                    if (solved) const Icon(Icons.verified_rounded, size: 15, color: AppColors.successText),
-                  ]),
-                  const SizedBox(height: 5),
-                  Text(c.title, style: AppText.title.copyWith(fontSize: 15), maxLines: 2, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 4),
-                  Row(children: [const Icon(Icons.place_outlined, size: 12, color: AppColors.muted),
-                    const SizedBox(width: 3), Expanded(child: Text(c.place, style: AppText.caption, maxLines: 1, overflow: TextOverflow.ellipsis))]),
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    DifficultyBadge(c.level),
-                    const SizedBox(width: 8),
-                    Text(solved ? 'CLOSED' : best != null ? 'BEST $best' : '${c.minutes} MIN',
-                      style: AppText.mono.copyWith(fontSize: 7.5, color: solved ? AppColors.successText : AppColors.muted)),
-                  ]),
-                ])),
-                const SizedBox(width: 4),
-                const Icon(Icons.arrow_forward_ios_rounded, size: 13, color: AppColors.muted),
-              ]),
-            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Profil pengguna',
+            onPressed: () {
+              Navigator.pushNamed(context, AppRouter.profile);
+            },
+            icon: const Icon(Icons.account_circle_outlined, size: 30),
           ),
+          const SizedBox(width: 12),
+        ],
+      ),
+
+      body: SafeArea(
+        child: ListenableBuilder(
+          listenable: game,
+          builder: (context, _) {
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 850),
+                child: ListView(
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    Text(
+                      'INVESTIGATOR DASHBOARD',
+                      style: AppText.inter(size: 11, weight: FontWeight.w700),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    Text(
+                      'Hello, ${auth.displayName}.',
+                      style: AppText.courier(size: 30),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    Text(
+                      'Setiap petunjuk memiliki cerita.',
+                      style: AppText.inter(color: AppColors.textSecondary),
+                    ),
+
+                    const SizedBox(height: 24),
+
+                    Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: AppColors.navy,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    'CONFIDENTIAL REPORT',
+                                    style: AppText.inter(
+                                      size: 10,
+                                      color: AppColors.orange,
+                                      weight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  const Icon(
+                                    Icons.folder_special,
+                                    color: AppColors.orange,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 24),
+                              Text(
+                                'Kebenaran bersembunyi '
+                                'di detail kecil.',
+                                style: AppText.courier(
+                                  size: 30,
+                                  color: AppColors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Pilih berkas kasus dan '
+                                'mulai investigasimu.',
+                                style: AppText.inter(color: AppColors.white),
+                              ),
+                              const SizedBox(height: 24),
+                              LinearProgressIndicator(
+                                value: allCases.isEmpty
+                                    ? 0
+                                    : game.solvedIds.length / allCases.length,
+                                backgroundColor: AppColors.panelHighlight,
+                                color: AppColors.orange,
+                                minHeight: 5,
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                '${game.solvedIds.length} / '
+                                '${allCases.length} FILES CLOSED',
+                                style: AppText.inter(
+                                  size: 11,
+                                  color: AppColors.white,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                        .animate()
+                        .fadeIn(duration: 450.ms)
+                        .slideY(begin: .05, end: 0),
+
+                    const SizedBox(height: 20),
+
+                    Row(
+                      children: [
+                        metric(
+                          'Kasus',
+                          '${allCases.length}',
+                          Icons.folder_open,
+                        ),
+                        const SizedBox(width: 10),
+                        metric(
+                          'Selesai',
+                          '${game.solvedIds.length}',
+                          Icons.check_circle_outline,
+                        ),
+                        const SizedBox(width: 10),
+                        metric(
+                          'Skor',
+                          '${game.totalScore}',
+                          Icons.emoji_events_outlined,
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    Text(
+                      'Berkas Investigasi',
+                      style: AppText.special(size: 28),
+                    ),
+
+                    const SizedBox(height: 14),
+
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Semua'),
+                          selected: selectedDifficulty == null,
+                          selectedColor: AppColors.orangeSoft,
+                          onSelected: (_) {
+                            setState(() {
+                              selectedDifficulty = null;
+                            });
+                          },
+                        ),
+                        for (final level in Difficulty.values)
+                          ChoiceChip(
+                            label: Text(level.label),
+                            selected: selectedDifficulty == level,
+                            selectedColor: AppColors.orangeSoft,
+                            onSelected: (_) {
+                              setState(() {
+                                selectedDifficulty = level;
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    for (var i = 0; i < filteredCases.length; i++)
+                      caseTile(filteredCases[i], i),
+
+                    const SizedBox(height: 20),
+
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.orange,
+                        foregroundColor: AppColors.navy,
+                        minimumSize: const Size(0, 50),
+                      ),
+                      onPressed: joinRoom,
+                      icon: const Icon(Icons.group_add),
+                      label: const Text('Gabung Ruangan Tim'),
+                    ),
+
+                    const SizedBox(height: 24),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
-}
-
-class _CaseCover extends StatelessWidget {
-  const _CaseCover({required this.icon, required this.number, required this.accent, required this.solved});
-  final IconData icon; final int number; final Color accent; final bool solved;
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 78, height: 102,
-    decoration: BoxDecoration(
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [accent.withValues(alpha: .25), const Color(0xFF111816)]),
-      borderRadius: BorderRadius.circular(9),
-      border: Border.all(color: accent.withValues(alpha: .42)),
-    ),
-    child: Stack(children: [
-      Positioned(right: 5, top: 4, child: Text(number.toString().padLeft(2, '0'),
-        style: TextStyle(fontFamily: 'serif', fontSize: 25, fontWeight: FontWeight.w700, color: accent.withValues(alpha: .28)))),
-      Center(child: Icon(icon, size: 34, color: accent)),
-      Positioned(left: 7, right: 7, bottom: 7, child: Container(height: 2, color: accent.withValues(alpha: .65))),
-      if (solved) const Positioned(right: 5, bottom: 5, child: Icon(Icons.check_circle, size: 13, color: AppColors.successText)),
-    ]),
-  );
-}
-
-class _CoopPanel extends StatelessWidget {
-  const _CoopPanel({required this.controller, required this.error, required this.onJoin});
-  final TextEditingController controller; final String? error; final VoidCallback onJoin;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(17),
-    decoration: BoxDecoration(color: AppColors.panel, borderRadius: BorderRadius.circular(15),
-      border: Border.all(color: AppColors.border)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Container(width: 34, height: 34, decoration: BoxDecoration(color: AppColors.rust.withValues(alpha: .16), borderRadius: BorderRadius.circular(10)),
-          child: const Icon(Icons.groups_2_outlined, color: AppColors.rust, size: 19)),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('INVESTIGATION UNIT', style: AppText.mono.copyWith(fontSize: 8)),
-          Text('Gabung dengan rekan', style: AppText.title.copyWith(fontSize: 14)),
-        ])),
-        Text('CO-OP', style: AppText.mono.copyWith(color: AppColors.rust)),
-      ]),
-      const SizedBox(height: 12),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(child: CustomTextField(controller: controller, label: 'Kode ruang', hint: 'MC-4821',
-          textInputAction: TextInputAction.go, onSubmitted: (_) => onJoin(), errorText: error)),
-        const SizedBox(width: 8),
-        SizedBox(height: 56, child: FilledButton(onPressed: onJoin, child: const Text('Gabung'))),
-      ]),
-    ]),
-  );
-}
-
-void openCaseSheet(BuildContext context, CaseFile c) {
-  showModalBottomSheet<void>(
-    context: context, isScrollControlled: true, showDragHandle: true,
-    backgroundColor: AppColors.panelRaised,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-    builder: (sheet) => SafeArea(child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(22, 4, 22, 26),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Text('CONFIDENTIAL DOSSIER', style: AppText.mono.copyWith(color: AppColors.rust)), const Spacer(), DifficultyBadge(c.level)]),
-        const SizedBox(height: 17),
-        Container(height: 145, width: double.infinity, decoration: BoxDecoration(
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFF445148), Color(0xFF17211D)]),
-          borderRadius: BorderRadius.circular(13), border: Border.all(color: AppColors.border)),
-          child: Stack(children: [
-            Positioned(right: 10, top: -10, child: Icon(c.icon, size: 145, color: AppColors.detectiveGold.withValues(alpha: .15))),
-            Positioned(left: 17, top: 15, child: Text('CASE FILE / ${c.id.toUpperCase()}', style: AppText.mono)),
-            Positioned(left: 17, bottom: 16, child: Text('EVIDENCE • WITNESSES • MOTIVE', style: AppText.mono.copyWith(color: AppColors.muted, fontSize: 8))),
-            Positioned(right: 18, bottom: 14, child: Transform.rotate(angle: -.13, child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-              decoration: BoxDecoration(border: Border.all(color: AppColors.stringRed, width: 1.3), borderRadius: BorderRadius.circular(4)),
-              child: Text('OPEN FILE', style: AppText.mono.copyWith(color: AppColors.errorText, fontSize: 8)),
-            ))),
-          ])),
-        const SizedBox(height: 17),
-        Text(c.title, style: AppText.h1),
-        const SizedBox(height: 4),
-        Row(children: [const Icon(Icons.place_outlined, size: 14, color: AppColors.muted), const SizedBox(width: 4), Text(c.place, style: AppText.small)]),
-        const SizedBox(height: 13),
-        Text(c.intro, style: AppText.body),
-        const SizedBox(height: 15),
-        Container(padding: const EdgeInsets.symmetric(vertical: 12), decoration: const BoxDecoration(
-          border: Border.symmetric(horizontal: BorderSide(color: AppColors.border))),
-          child: Row(children: [
-            _DossierMetric(value: '${c.suspects.length}', label: 'SUSPECTS'),
-            _DossierMetric(value: '${c.clues.length}', label: 'CLUES'),
-            _DossierMetric(value: '${c.minutes}m', label: 'EST. TIME'),
-          ])),
-        if (game.best[c.id] != null) ...[
-          const SizedBox(height: 12),
-          Text('BEST RESULT  ${game.best[c.id]} / 100', style: AppText.label),
-        ],
-        const SizedBox(height: 20),
-        PrimaryButton(label: 'Mulai investigasi', icon: Icons.search_rounded, onPressed: () {
-          game.selectCase(c); game.room = ''; game.start(); Navigator.pop(sheet); Navigator.pushNamed(context, AppRouter.play);
-        }),
-        const SizedBox(height: 9),
-        SecondaryButton(label: 'Buat ruang co-op', icon: Icons.group_add_rounded, onPressed: () {
-          game.selectCase(c); game.createRoom(); Navigator.pop(sheet); Navigator.pushNamed(context, AppRouter.lobby);
-        }),
-      ]),
-    )),
-  );
-}
-
-class _DossierMetric extends StatelessWidget {
-  const _DossierMetric({required this.value, required this.label});
-  final String value, label;
-  @override
-  Widget build(BuildContext context) => Expanded(child: Column(children: [
-    Text(value, style: AppText.h2.copyWith(color: AppColors.detectiveGold)),
-    Text(label, style: AppText.mono.copyWith(fontSize: 7, color: AppColors.muted)),
-  ]));
 }

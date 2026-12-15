@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('GameState', () {
     late GameState state;
-    setUp(() { state = GameState(); });
+    setUp(() {
+      state = GameState();
+    });
 
     test('start resets progress and loads initial clues', () {
       state.start();
@@ -55,9 +57,13 @@ void main() {
       state.suspectSelection.addListener(() => suspectNotifications++);
       final evidenceId = state.current.initial.first;
       final otherEvidenceId = state.current.clues
-          .firstWhere((clue) => clue.id != evidenceId).id;
-      state.evidenceSelection(evidenceId).addListener(() => evidenceNotifications++);
-      state.evidenceSelection(otherEvidenceId)
+          .firstWhere((clue) => clue.id != evidenceId)
+          .id;
+      state
+          .evidenceSelection(evidenceId)
+          .addListener(() => evidenceNotifications++);
+      state
+          .evidenceSelection(otherEvidenceId)
           .addListener(() => unrelatedEvidenceNotifications++);
 
       state.choose(s: state.current.culprit);
@@ -69,18 +75,21 @@ void main() {
       expect(unrelatedEvidenceNotifications, 0);
     });
 
-    test('submitting updates result and dashboard without rebuilding game tabs', () {
-      var globalNotifications = 0;
-      state.addListener(() => globalNotifications++);
-      state.start();
-      globalNotifications = 0;
-      state.choose(s: state.current.culprit, m: state.current.motif);
-      state.evidence.addAll(state.current.keyEvidence);
+    test(
+      'submitting updates result and dashboard without rebuilding game tabs',
+      () {
+        var globalNotifications = 0;
+        state.addListener(() => globalNotifications++);
+        state.start();
+        globalNotifications = 0;
+        state.choose(s: state.current.culprit, m: state.current.motif);
+        state.evidence.addAll(state.current.keyEvidence);
 
-      expect(state.submit(), isTrue);
-      expect(state.result, isNotNull);
-      expect(globalNotifications, 1);
-    });
+        expect(state.submit(), isTrue);
+        expect(state.result, isNotNull);
+        expect(globalNotifications, 1);
+      },
+    );
 
     test('case lookup remains valid after selecting another case', () {
       state.selectCase(allCases.last);

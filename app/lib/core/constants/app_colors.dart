@@ -1,49 +1,80 @@
-
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  // MindCase new brand identity
-  static const peach = Color(0xFFF5CDB2);
-  static const black = Color(0xFF080808);
-  static const orange = Color(0xFFC94A08);
-  static const amber = Color(0xFFFFBF00);
-  static const white = Color(0xFFFFFFFF);
-  static const background = Color(0xFFFFF9F5);
-  static const textSecondary = Color(0xFF776A61);
+  // MAIN COLOR PALETTE
+  static const Color navy = Color(0xFF1F2A44);
+  static const Color white = Color(0xFFFFFFFF);
+  static const Color orange = Color(0xFFFF6A13);
 
-  // Compatibility with existing game screens
-  static const midnightNavy = black;
-  static const slateBlue = Color(0xFF211915);
-  static const panel = Color(0xFF181412);
-  static const panelRaised = Color(0xFF241C17);
-  static const panelHighlight = Color(0xFF35251B);
+  // SEMANTIC COLORS
+  static const Color primary = navy;
+  static const Color secondary = orange;
+  static const Color accent = orange;
 
-  static const detectiveGold = amber;
-  static const goldSoft = peach;
-  static const mistWhite = Color(0xFFFFF9F5);
-  static const muted = Color(0xFFB9A79A);
+  static const Color background = white;
+  static const Color surface = white;
 
-  static const border = Color(0xFF3C3028);
-  static const borderStrong = Color(0xFF8C7160);
+  static const Color textPrimary = navy;
+  static const Color textSecondary = Color(0xFF697184);
 
-  static const crimsonRed = Color(0xFFB94236);
-  static const stringRed = orange;
-  static const errorText = Color(0xFFFF9188);
+  // NEUTRAL COLORS
+  static const Color border = Color(0xFFD2D4DA);
+  static const Color divider = Color(0xFFE9EAED);
+  static const Color muted = Color(0xFFBFC6D2);
 
-  static const evidenceGreen = Color(0xFF6F9881);
-  static const successText = Color(0xFF9AC3A5);
+  // DERIVED COLORS
+  static const Color navySoft = Color(0xFFE9EBEF);
+  static const Color orangeSoft = Color(0xFFFFE7D9);
 
-  static const paper = peach;
-  static const paperLight = background;
-  static const ink = black;
+  // LEGACY COLOR COMPATIBILITY
+  static const Color peach = navySoft;
+  static const Color black = navy;
+  static const Color dark = navy;
+  static const Color amber = orange;
+  static const Color card = white;
 
-  static const heroTop = Color(0xFF3D2114);
-  static const heroBottom = black;
+  static const Color midnightNavy = navy;
+  static const Color slateBlue = Color(0xFF293650);
 
-  static const shadow = Color(0x55000000);
-  static const boardShadow = Color(0x66000000);
-  static const boardDot = Color(0x20FFFFFF);
+  static const Color panel = Color(0xFF26324C);
+  static const Color panelRaised = Color(0xFF303E5B);
+  static const Color panelHighlight = Color(0xFF3C4964);
 
-  static const rust = orange;
-  static const parchmentLine = Color(0xFFD9AD90);
+  static const Color detectiveGold = orange;
+  static const Color goldSoft = Color(0xFFFFC5A2);
+
+  static const Color mistWhite = white;
+  static const Color borderStrong = Color(0xFF8A95A8);
+
+  static const Color crimsonRed = orange;
+  static const Color stringRed = orange;
+
+  // STATUS COLORS
+  static const Color error = Color(0xFFB3261E);
+  static const Color errorText = Color(0xFFFFB4AB);
+
+  static const Color success = navy;
+  static const Color successText = white;
+  static const Color evidenceGreen = orange;
+
+  // DOCUMENT AND EVIDENCE BOARD
+  static const Color paper = white;
+  static const Color paperLight = navySoft;
+  static const Color ink = navy;
+
+  static const Color heroTop = Color(0xFF303E5B);
+  static const Color heroBottom = navy;
+
+  static const Color shadow = Color(0x331F2A44);
+  static const Color boardShadow = Color(0x441F2A44);
+  static const Color boardDot = Color(0x20FFFFFF);
+
+  static const Color rust = orange;
+  static const Color parchmentLine = Color(0xFFD2D4DA);
+
+  // DIMENSIONS
+  static const double radius = 16;
+  static const double inputRadius = 10;
+  static const double spacing = 16;
+  static const double pagePadding = 24;
 }

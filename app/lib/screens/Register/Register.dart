@@ -1,6 +1,9 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+
 import '../../core/router/app_router.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../services/auth_service.dart';
 import '../../state/game_state.dart';
 import '../../widgets/auth_shell.dart';
@@ -49,10 +52,17 @@ class _RegisterState extends State<Register> {
 
       Navigator.pushNamedAndRemoveUntil(
         context,
-        AppRouter.register3,
+        AppRouter.register2,
         (_) => false,
       );
     }
+  }
+
+  Widget animatedField(Widget child, int index) {
+    return child
+        .animate(delay: Duration(milliseconds: index * 90))
+        .fadeIn(duration: 350.ms)
+        .slideY(begin: .05, end: 0, duration: 350.ms);
   }
 
   @override
@@ -70,65 +80,91 @@ class _RegisterState extends State<Register> {
       title: 'Join the case.',
       subtitle: 'Mulai perjalananmu sebagai detektif.',
       children: [
-        CustomTextField(
-          controller: name,
-          label: 'Nama detektif',
-          hint: 'Nama lengkap',
-          errorText: errors['name'],
+        animatedField(
+          CustomTextField(
+            controller: name,
+            label: 'Nama detektif',
+            hint: 'Nama lengkap',
+            errorText: errors['name'],
+          ),
+          0,
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
-        CustomTextField(
-          controller: email,
-          label: 'Alamat email',
-          hint: 'nama@email.com',
-          keyboardType: TextInputType.emailAddress,
-          errorText: errors['email'],
+        animatedField(
+          CustomTextField(
+            controller: email,
+            label: 'Alamat email',
+            hint: 'nama@email.com',
+            keyboardType: TextInputType.emailAddress,
+            errorText: errors['email'],
+          ),
+          1,
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
-        CustomTextField(
-          controller: password,
-          label: 'Kata sandi',
-          hint: 'Minimal 8 karakter',
-          obscure: true,
-          errorText: errors['password'],
+        animatedField(
+          CustomTextField(
+            controller: password,
+            label: 'Kata sandi',
+            hint: 'Minimal 8 karakter',
+            obscure: true,
+            errorText: errors['password'],
+          ),
+          2,
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
 
-        CustomTextField(
-          controller: confirm,
-          label: 'Konfirmasi kata sandi',
-          hint: 'Ulangi kata sandi',
-          obscure: true,
-          errorText: errors['confirm'],
+        animatedField(
+          CustomTextField(
+            controller: confirm,
+            label: 'Konfirmasi kata sandi',
+            hint: 'Ulangi kata sandi',
+            obscure: true,
+            errorText: errors['confirm'],
+          ),
+          3,
         ),
 
         if (errors['general'] != null) ...[
           const SizedBox(height: 12),
           Text(
             errors['general']!,
-            style: const TextStyle(color: Colors.red),
+            style: AppText.inter(size: 12, color: AppColors.error),
           ),
         ],
 
-        const SizedBox(height: 26),
+        const SizedBox(height: 24),
 
-        FilledButton(
-          onPressed: loading ? null : register,
-          child: loading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
+        animatedField(
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.orange,
+              foregroundColor: AppColors.navy,
+              minimumSize: const Size(0, 50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: loading ? null : register,
+            child: loading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      color: AppColors.navy,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : Text(
+                    'Buat Akun',
+                    style: AppText.inter(weight: FontWeight.w700),
                   ),
-                )
-              : const Text('Buat Akun'),
+          ),
+          4,
         ),
 
         const SizedBox(height: 14),
@@ -137,12 +173,12 @@ class _RegisterState extends State<Register> {
           onPressed: loading
               ? null
               : () {
-                  Navigator.pushReplacementNamed(
-                    context,
-                    AppRouter.login3,
-                  );
+                  Navigator.pushReplacementNamed(context, AppRouter.login3);
                 },
-          child: const Text('Sudah punya akun? Masuk'),
+          child: Text(
+            'Sudah punya akun? Masuk',
+            style: AppText.inter(size: 12, weight: FontWeight.w600),
+          ),
         ),
       ],
     );

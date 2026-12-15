@@ -1,7 +1,9 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+
 import '../../core/constants/app_colors.dart';
 import '../../core/router/app_router.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../services/auth_service.dart';
 import '../../widgets/auth_shell.dart';
 
@@ -10,33 +12,41 @@ class Register2 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool registered = auth.loggedIn;
+    final registered = auth.loggedIn;
 
     return AuthShell(
       showBack: false,
-      title: registered
-          ? 'Account created.'
-          : 'Registrasi diperlukan',
+      title: registered ? 'Identity confirmed.' : 'Registration required.',
       subtitle: registered
-          ? 'Akunmu berhasil dibuat dan tersimpan.'
-          : 'Silakan selesaikan pendaftaran akun terlebih dahulu.',
+          ? 'Identitas detektifmu berhasil dibuat.'
+          : 'Silakan mendaftar terlebih dahulu.',
       children: [
         Center(
-          child: Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              color: AppColors.peach,
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: Icon(
-              registered
-                  ? Icons.check_circle_outline_rounded
-                  : Icons.person_add_alt_1_rounded,
-              size: 58,
-              color: AppColors.orange,
-            ),
-          ),
+          child:
+              Container(
+                    width: 112,
+                    height: 112,
+                    decoration: BoxDecoration(
+                      color: AppColors.navy,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.orange, width: 2),
+                    ),
+                    child: Icon(
+                      registered
+                          ? Icons.verified_user_outlined
+                          : Icons.person_add_alt_1_outlined,
+                      color: AppColors.orange,
+                      size: 58,
+                    ),
+                  )
+                  .animate()
+                  .fadeIn(duration: 350.ms)
+                  .scale(
+                    begin: const Offset(.65, .65),
+                    end: const Offset(1, 1),
+                    duration: 500.ms,
+                    curve: Curves.easeOutBack,
+                  ),
         ),
 
         const SizedBox(height: 24),
@@ -44,46 +54,38 @@ class Register2 extends StatelessWidget {
         Text(
           registered
               ? 'Selamat datang, ${auth.displayName}!'
-              : 'Buat akun untuk mulai bermain.',
+              : 'Buat identitas detektifmu.',
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColors.black,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
+          style: AppText.special(size: 23),
         ),
 
         const SizedBox(height: 12),
 
         Text(
           registered
-              ? auth.current ?? ''
-              : 'Masukkan nama, email, dan kata sandimu.',
+              ? 'Akunmu telah tercatat dalam sistem MindCase.'
+              : 'Akun diperlukan untuk memulai investigasi.',
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AppColors.textSecondary,
-            fontSize: 14,
-          ),
+          style: AppText.inter(color: AppColors.textSecondary),
         ),
 
-        const SizedBox(height: 30),
+        const SizedBox(height: 28),
 
         FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.orange,
+            foregroundColor: AppColors.navy,
+            minimumSize: const Size(0, 50),
+          ),
           onPressed: () {
-            Navigator.pushNamedAndRemoveUntil(
+            Navigator.pushReplacementNamed(
               context,
-              registered
-                  ? AppRouter.register3
-                  : AppRouter.register,
-              (_) => false,
+              registered ? AppRouter.register3 : AppRouter.register,
             );
           },
           child: Text(
-            registered ? 'Lanjutkan' : 'Buat Akun',
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+            registered ? 'Lanjutkan' : 'Daftar',
+            style: AppText.inter(weight: FontWeight.w700),
           ),
         ),
       ],

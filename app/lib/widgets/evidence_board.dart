@@ -1,10 +1,12 @@
+import 'package:flutter/material.dart';
+
 import 'package:app/core/constants/app_colors.dart';
-import 'package:app/core/constants/app_spacing.dart';
+import 'package:app/core/theme/app_spacing.dart';
+import 'package:app/core/theme/app_typography.dart';
 import 'package:app/core/theme/app_text_styles.dart';
 import 'package:app/data/case_data.dart';
 import 'package:app/state/game_state.dart';
 import 'package:app/widgets/clue_title.dart';
-import 'package:flutter/material.dart';
 
 const _cardW = 112.0, _cardH = 88.0, _header = 64.0;
 
@@ -20,49 +22,66 @@ class EvidenceBoard extends StatelessWidget {
       listenable: game.boardChanges,
       builder: (context, _) {
         final c = game.current;
-        return LayoutBuilder(builder: (context, box) {
-      final w = box.maxWidth, h = box.maxHeight;
-      final aw = (w - _cardW).clamp(1.0, double.infinity);
-      final ah = (h - _header - _cardH - 16).clamp(1.0, double.infinity);
-      Offset pos(String id) {
-        final f = game.boardPos(id);
-        return Offset(f.dx * aw, _header + 8 + f.dy * ah);
-      }
+        return LayoutBuilder(
+          builder: (context, box) {
+            final w = box.maxWidth, h = box.maxHeight;
+            final aw = (w - _cardW).clamp(1.0, double.infinity);
+            final ah = (h - _header - _cardH - 16).clamp(1.0, double.infinity);
+            Offset pos(String id) {
+              final f = game.boardPos(id);
+              return Offset(f.dx * aw, _header + 8 + f.dy * ah);
+            }
 
-      const pin = Offset(_cardW / 2, 8);
-      final strings = [
-        for (final p in game.pairs)
-          if (game.found.contains(p[0]) && game.found.contains(p[1]))
-            _Str(pos(p[0]) + pin, pos(p[1]) + pin),
-      ];
+            const pin = Offset(_cardW / 2, 8);
+            final strings = [
+              for (final p in game.pairs)
+                if (game.found.contains(p[0]) && game.found.contains(p[1]))
+                  _Str(pos(p[0]) + pin, pos(p[1]) + pin),
+            ];
 
-      return RepaintBoundary(
-        child: ClipRRect(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        child: Stack(children: [
-          Positioned.fill(child: CustomPaint(
-            painter: const _BoardBackgroundPainter(),
-            foregroundPainter: _BoardPainter(strings),
-          )),
-          Positioned(
-            top: 0, left: 0, right: 0, height: _header,
-            child: Row(children: [
-              for (final s in c.suspects.values) Expanded(child: _Suspect(s)),
-            ]),
-          ),
-          for (final id in game.found)
-            Positioned(
-              left: pos(id).dx, top: pos(id).dy, width: _cardW, height: _cardH,
-              child: _PinnedCard(
-                clue: c.clue(id),
-                selected: game.picks.contains(id),
-                onTap: () => game.togglePick(id),
-                onDrag: (d) => game.moveCard(id, d.dx / aw, d.dy / ah),
+            return RepaintBoundary(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: const _BoardBackgroundPainter(),
+                        foregroundPainter: _BoardPainter(strings),
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: _header,
+                      child: Row(
+                        children: [
+                          for (final s in c.suspects.values)
+                            Expanded(child: _Suspect(s)),
+                        ],
+                      ),
+                    ),
+                    for (final id in game.found)
+                      Positioned(
+                        left: pos(id).dx,
+                        top: pos(id).dy,
+                        width: _cardW,
+                        height: _cardH,
+                        child: _PinnedCard(
+                          clue: c.clue(id),
+                          selected: game.picks.contains(id),
+                          onTap: () => game.togglePick(id),
+                          onDrag: (d) =>
+                              game.moveCard(id, d.dx / aw, d.dy / ah),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-        ]),
-      ));
-        });
+            );
+          },
+        );
       },
     );
   }
@@ -83,15 +102,30 @@ class _Suspect extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.sm),
         border: Border.all(color: AppColors.border),
       ),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Text(parts.first,
-            maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.mistWhite)),
-        if (parts.length > 1)
-          Text(parts.last,
-              maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-              style: AppText.caption.copyWith(fontSize: 12)),
-      ]),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            parts.first,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.mistWhite,
+            ),
+          ),
+          if (parts.length > 1)
+            Text(
+              parts.last,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: AppText.caption.copyWith(fontSize: 12),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -111,7 +145,8 @@ class _PinnedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tilt = ((clue.id.codeUnits.fold<int>(0, (a, b) => a + b) % 7) - 3) * 0.012;
+    final tilt =
+        ((clue.id.codeUnits.fold<int>(0, (a, b) => a + b) % 7) - 3) * 0.012;
     return Transform.rotate(
       angle: tilt,
       child: Semantics(
@@ -121,43 +156,88 @@ class _PinnedCard extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           onPanUpdate: (d) => onDrag(d.delta),
-          child: Stack(clipBehavior: Clip.none, children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(AppSpace.sm, AppSpace.lg, AppSpace.sm, AppSpace.sm),
-              decoration: BoxDecoration(
-                color: AppColors.mistWhite,
-                borderRadius: BorderRadius.circular(AppRadius.sm - 2),
-                border: Border.all(
-                    color: selected ? AppColors.detectiveGold : Colors.transparent, width: 3),
-                boxShadow: const [BoxShadow(color: AppColors.boardShadow, blurRadius: 6, offset: Offset(0, 3))],
-              ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Icon(kindIcon(clue.kind), size: 18, color: AppColors.slateBlue),
-                  const Gap(AppSpace.xs),
-                  Text(clue.kind, style: const TextStyle(fontSize: 12, color: AppColors.slateBlue)),
-                ]),
-                const Gap(AppSpace.xs),
-                Expanded(
-                  child: Text(clue.title,
-                      maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 13, height: 1.2, fontWeight: FontWeight.w700, color: AppColors.midnightNavy)),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.sm,
+                  AppSpace.lg,
+                  AppSpace.sm,
+                  AppSpace.sm,
                 ),
-              ]),
-            ),
-            Positioned(
-              top: 2, left: _cardW / 2 - 6,
-              child: Container(
-                width: 12, height: 12,
                 decoration: BoxDecoration(
-                  color: AppColors.detectiveGold,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.midnightNavy, width: 1.5),
+                  color: AppColors.mistWhite,
+                  borderRadius: BorderRadius.circular(AppRadius.sm - 2),
+                  border: Border.all(
+                    color: selected
+                        ? AppColors.detectiveGold
+                        : Colors.transparent,
+                    width: 3,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: AppColors.boardShadow,
+                      blurRadius: 6,
+                      offset: Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          kindIcon(clue.kind),
+                          size: 18,
+                          color: AppColors.slateBlue,
+                        ),
+                        const Gap(AppSpace.xs),
+                        Text(
+                          clue.kind,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.slateBlue,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Gap(AppSpace.xs),
+                    Expanded(
+                      child: Text(
+                        clue.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.midnightNavy,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ]),
+              Positioned(
+                top: 2,
+                left: _cardW / 2 - 6,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: AppColors.detectiveGold,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppColors.midnightNavy,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -206,8 +286,12 @@ class _BoardPainter extends CustomPainter {
     for (final s in strings) {
       Path p(double dy) => Path()
         ..moveTo(s.a.dx, s.a.dy + dy)
-        ..quadraticBezierTo((s.a.dx + s.b.dx) / 2, (s.a.dy + s.b.dy) / 2 + 24 + dy,
-            s.b.dx, s.b.dy + dy);
+        ..quadraticBezierTo(
+          (s.a.dx + s.b.dx) / 2,
+          (s.a.dy + s.b.dy) / 2 + 24 + dy,
+          s.b.dx,
+          s.b.dy + dy,
+        );
       canvas.drawPath(p(2), shadow);
       canvas.drawPath(p(0), line);
     }

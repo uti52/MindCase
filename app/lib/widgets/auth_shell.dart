@@ -1,139 +1,159 @@
-
 import 'package:flutter/material.dart';
+
 import '../core/constants/app_colors.dart';
-import '../core/theme/app_theme.dart';
+import '../core/theme/app_typography.dart';
+import '../core/theme/app_motion.dart';
+
+import 'animations/fingerprint_scan.dart';
 
 class AuthShell extends StatelessWidget {
-  const AuthShell({
-    required this.title,
-    required this.children,
-    this.subtitle,
-    this.showBack = true,
-    super.key,
-  });
-
   final String title;
   final String? subtitle;
-  final List<Widget> children;
+
+  final Widget? child;
+  final List<Widget>? children;
+
   final bool showBack;
+
+  const AuthShell({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.child,
+    this.children,
+    this.showBack = true,
+  }) : assert(
+         (child == null) != (children == null),
+         'Gunakan child atau children, bukan keduanya.',
+       );
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: AppTheme.light,
-      child: Scaffold(
-        backgroundColor: AppColors.peach,
-        appBar: showBack
-            ? AppBar(
-                backgroundColor: AppColors.peach,
-                foregroundColor: AppColors.black,
-                elevation: 0,
-              )
-            : null,
-        body: SafeArea(
-          child: Center(
+    return Scaffold(
+      backgroundColor: AppColors.navy,
+
+      appBar: showBack
+          ? AppBar(
+              backgroundColor: AppColors.navy,
+              foregroundColor: AppColors.white,
+              elevation: 0,
+            )
+          : null,
+
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: ListView(
-                padding: const EdgeInsets.all(24),
+              constraints: const BoxConstraints(maxWidth: 480),
+
+              child: Column(
                 children: [
+                  const FingerprintScan(size: 88),
+
                   const SizedBox(height: 20),
 
-                  Center(
-                    child: Container(
-                      width: 76,
-                      height: 76,
+                  Text(
+                    'MINDCASE',
+
+                    textAlign: TextAlign.center,
+
+                    style: AppTypography.specialElite(
+                      size: 36,
+                      color: AppColors.white,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    'EVERY CLUE HAS A STORY.',
+
+                    textAlign: TextAlign.center,
+
+                    style: AppTypography.inter(
+                      size: 11,
+                      color: AppColors.white,
+                    ),
+                  ),
+
+                  const SizedBox(height: 28),
+
+                  AppMotion.fadeUp(
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+
                       decoration: BoxDecoration(
-                        color: AppColors.black,
-                        borderRadius: BorderRadius.circular(22),
+                        color: AppColors.white,
+
+                        borderRadius: BorderRadius.circular(16),
+
+                        border: Border.all(color: AppColors.border, width: 1),
                       ),
-                      child: const Icon(
-                        Icons.fingerprint_rounded,
-                        size: 48,
-                        color: AppColors.peach,
-                      ),
-                    ),
-                  ),
 
-                  const SizedBox(height: 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
 
-                  const Text(
-                    'MindCase.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.black,
-                      fontSize: 34,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1.5,
-                    ),
-                  ),
+                        children: [
+                          Align(
+                            alignment: Alignment.centerLeft,
 
-                  const SizedBox(height: 6),
+                            child: Container(
+                              width: 44,
+                              height: 4,
 
-                  const Text(
-                    'Every clue has a story.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
-                    ),
-                  ),
+                              decoration: BoxDecoration(
+                                color: AppColors.orange,
 
-                  const SizedBox(height: 36),
-
-                  Container(
-                    padding: const EdgeInsets.all(26),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(28),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x16000000),
-                          blurRadius: 30,
-                          offset: Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            color: AppColors.black,
-                            fontSize: 27,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.8,
-                          ),
-                        ),
-
-                        if (subtitle != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            subtitle!,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 14,
-                              height: 1.5,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
                             ),
                           ),
-                        ],
 
-                        const SizedBox(height: 28),
-                        ...children,
-                      ],
+                          const SizedBox(height: 20),
+
+                          Text(
+                            title,
+
+                            style: AppTypography.specialElite(size: 28),
+                          ),
+
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 10),
+
+                            Text(
+                              subtitle!,
+
+                              style: AppTypography.inter(
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+
+                          const SizedBox(height: 24),
+
+                          if (child != null) child!,
+
+                          if (children != null) ...children!,
+                        ],
+                      ),
                     ),
+
+                    delay: 120,
                   ),
 
-                  const SizedBox(height: 30),
+                  const SizedBox(height: 24),
 
-                  const Text(
-                    'MINDCASE — INVESTIGATE THE UNKNOWN',
+                  Text(
+                    'MINDCASE • INVESTIGATION SYSTEM',
+
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      letterSpacing: 1.2,
-                      color: AppColors.textSecondary,
+
+                    style: AppTypography.inter(
+                      size: 10,
+                      color: AppColors.white,
                     ),
                   ),
                 ],

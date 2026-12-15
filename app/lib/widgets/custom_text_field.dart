@@ -1,6 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../core/constants/app_colors.dart';
 
 class CustomTextField extends StatefulWidget {
@@ -32,8 +32,7 @@ class CustomTextField extends StatefulWidget {
   final List<TextInputFormatter>? inputFormatters;
 
   @override
-  State<CustomTextField> createState() =>
-      _CustomTextFieldState();
+  State<CustomTextField> createState() => _CustomTextFieldState();
 }
 
 class _CustomTextFieldState extends State<CustomTextField> {
@@ -75,9 +74,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
           decoration: InputDecoration(
             hintText: widget.hint,
             errorText: widget.errorText,
-            prefixIcon: widget.obscure
-                ? const Icon(Icons.lock_outline)
-                : null,
+            prefixIcon: widget.obscure ? const Icon(Icons.lock_outline) : null,
             suffixIcon: widget.obscure
                 ? IconButton(
                     icon: Icon(

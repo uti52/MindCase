@@ -1,6 +1,8 @@
 import 'package:app/core/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 
+import '../core/theme/app_theme.dart';
+
 /// Small, locally painted noir scene: rainy skyline, desk lamp and detective silhouette.
 /// No network image is required, keeping the home screen crisp and offline-friendly.
 class NoirArtwork extends StatelessWidget {

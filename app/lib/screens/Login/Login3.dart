@@ -1,7 +1,9 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+
 import '../../core/router/app_router.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_text_styles.dart';
 import '../../services/auth_service.dart';
 import '../../state/game_state.dart';
 import '../../widgets/auth_shell.dart';
@@ -29,10 +31,7 @@ class _Login3State extends State<Login3> {
       errors = {};
     });
 
-    final result = await auth.login(
-      email.text,
-      password.text,
-    );
+    final result = await auth.login(email.text, password.text);
 
     if (!mounted) return;
 
@@ -44,11 +43,7 @@ class _Login3State extends State<Login3> {
     if (result.isEmpty) {
       game.name = auth.displayName;
 
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        AppRouter.home,
-        (_) => false,
-      );
+      Navigator.pushNamedAndRemoveUntil(context, AppRouter.home, (_) => false);
     }
   }
 
@@ -62,7 +57,7 @@ class _Login3State extends State<Login3> {
   @override
   Widget build(BuildContext context) {
     return AuthShell(
-      title: 'Welcome back.',
+      title: 'Welcome back, Detective.',
       subtitle: 'Masuk untuk melanjutkan investigasimu.',
       children: [
         CustomTextField(
@@ -71,9 +66,9 @@ class _Login3State extends State<Login3> {
           hint: 'nama@email.com',
           keyboardType: TextInputType.emailAddress,
           errorText: errors['email'],
-        ),
+        ).animate(delay: 100.ms).fadeIn().slideY(begin: .05, end: 0),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
 
         CustomTextField(
           controller: password,
@@ -82,60 +77,61 @@ class _Login3State extends State<Login3> {
           obscure: true,
           errorText: errors['password'],
           onSubmitted: (_) => submit(),
-        ),
+        ).animate(delay: 180.ms).fadeIn().slideY(begin: .05, end: 0),
 
         if (errors['general'] != null) ...[
           const SizedBox(height: 12),
           Text(
             errors['general']!,
-            style: const TextStyle(color: Colors.red),
+            style: AppText.inter(size: 12, color: AppColors.error),
           ),
         ],
 
-        const SizedBox(height: 26),
+        const SizedBox(height: 24),
 
         FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.orange,
+            foregroundColor: AppColors.navy,
+            minimumSize: const Size(0, 50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
           onPressed: loading ? null : submit,
-          child: loading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                    strokeWidth: 2,
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: loading
+                ? const SizedBox(
+                    key: ValueKey('loading'),
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      color: AppColors.navy,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : Text(
+                    'Masuk',
+                    key: const ValueKey('login'),
+                    style: AppText.inter(weight: FontWeight.w700),
                   ),
-                )
-              : const Text(
-                  'Masuk',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                  ),
-                ),
-        ),
+          ),
+        ).animate(delay: 260.ms).fadeIn().slideY(begin: .05, end: 0),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
 
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            const Text(
-              'Belum punya akun?',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            TextButton(
-              onPressed: loading
-                  ? null
-                  : () {
-                      Navigator.pushReplacementNamed(
-                        context,
-                        AppRouter.register,
-                      );
-                    },
-              child: const Text('Daftar sekarang'),
-            ),
-          ],
+        TextButton(
+          onPressed: loading
+              ? null
+              : () {
+                  Navigator.pushReplacementNamed(context, AppRouter.register);
+                },
+          child: Text(
+            'Belum punya akun? Daftar sekarang',
+            textAlign: TextAlign.center,
+            style: AppText.inter(size: 12, weight: FontWeight.w600),
+          ),
         ),
       ],
     );
