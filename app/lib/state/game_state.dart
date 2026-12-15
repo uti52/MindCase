@@ -4,6 +4,10 @@ import 'dart:ui' show Offset;
 
 import 'package:app/data/case_data.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../services/auth_service.dart';
+import '../services/game_result_service.dart';
 
 class ChatMsg {
   ChatMsg(this.name, this.text);
@@ -28,6 +32,124 @@ class Result {
 final game = GameState();
 
 class GameState extends ChangeNotifier {
+  GameState() : _sessionToken = auth.token {
+    auth.addListener(_onAuthChanged);
+  }
+
+  String? _sessionToken;
+  int _loadGeneration = 0;
+  String? attemptId;
+  Map<String, dynamic>? pendingResult;
+  bool resultSaved = false;
+  bool savingResult = false;
+  bool loadingProgress = false;
+  String? resultSaveError;
+  String? progressError;
+  int completedCases = 0;
+  int totalAttempts = 0;
+  List<Map<String, dynamic>> investigationHistory = [];
+
+  void _onAuthChanged() {
+    name = auth.displayName;
+    if (_sessionToken == auth.token) return;
+    _sessionToken = auth.token;
+    _loadGeneration++;
+    best.clear();
+    solvedIds.clear();
+    investigationHistory = [];
+    completedCases = 0;
+    totalAttempts = 0;
+    loadingProgress = false;
+    progressError = null;
+    room = '';
+    start();
+  }
+
+  Future<void> loadUserProgress() async {
+    if (!auth.loggedIn) return;
+    final token = auth.token;
+    final generation = ++_loadGeneration;
+    loadingProgress = true;
+    progressError = null;
+    notifyListeners();
+    try {
+      final stats = await GameResultService.getStatistics();
+      final history = await GameResultService.getHistory();
+      if (token != auth.token || generation != _loadGeneration) return;
+      final scores = Map<String, dynamic>.from(stats['best_scores'] as Map);
+      best
+        ..clear()
+        ..addAll(scores.map((k, v) => MapEntry(k, (v as num).toInt())));
+      solvedIds
+        ..clear()
+        ..addAll(List<String>.from(stats['solved_ids'] as List));
+      completedCases = (stats['completed_cases'] as num).toInt();
+      totalAttempts = (stats['total_attempts'] as num).toInt();
+      investigationHistory = history;
+    } catch (e, stackTrace) {
+      debugPrint('ERROR RIWAYAT: $e');
+      debugPrintStack(stackTrace: stackTrace);
+
+      if (token == auth.token && generation == _loadGeneration) {
+        progressError = 'Riwayat gagal dimuat: $e';
+      }
+    } finally {
+      if (token == auth.token && generation == _loadGeneration) {
+        loadingProgress = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> saveInvestigation() async {
+    if (result == null || resultSaved || savingResult) return;
+    attemptId ??= const Uuid().v4();
+    pendingResult ??= {
+      'attempt_id': attemptId!,
+      'case_id': current.id,
+      'case_title': current.title,
+      'difficulty': current.level.label,
+      'score': result!.total,
+      'is_correct': result!.suspectPts == 40,
+      'suspect': current.suspects[suspect] ?? suspect,
+      'motif': current.motifs[motif] ?? motif,
+      'evidence': evidence.toList(),
+      'game_mode': multiplayer ? 'team' : 'solo',
+    };
+    await retrySaveInvestigation();
+  }
+
+  Future<void> retrySaveInvestigation() async {
+    if (savingResult || resultSaved || pendingResult == null) return;
+    final token = auth.token;
+    final attempt = attemptId;
+    final payload = Map<String, dynamic>.from(pendingResult!);
+    savingResult = true;
+    resultSaveError = null;
+    notifyListeners();
+    try {
+      final saved = await GameResultService.saveResult(payload);
+      if (token != auth.token || attempt != attemptId) return;
+      resultSaved = true;
+      final id = saved['case_id'].toString();
+      final score = (saved['score'] as num).toInt();
+      if (score > (best[id] ?? -1)) best[id] = score;
+      if (saved['is_correct'] == true) solvedIds.add(id);
+      investigationHistory.removeWhere((e) => e['id'] == saved['id']);
+      investigationHistory.insert(0, saved);
+      await loadUserProgress();
+    } catch (e) {
+      if (token == auth.token && attempt == attemptId) {
+        resultSaveError = 'Hasil gagal disimpan. Coba lagi.';
+      }
+    } finally {
+      if (token == auth.token && attempt == attemptId) {
+        savingResult = false;
+        notifyListeners();
+      }
+    }
+  }
+
   String name = 'Detektif';
   String room = '';
 
@@ -177,6 +299,11 @@ class GameState extends ChangeNotifier {
   // ============================================================
 
   void start() {
+    attemptId = const Uuid().v4();
+    pendingResult = null;
+    resultSaved = false;
+    savingResult = false;
+    resultSaveError = null;
     // Batalkan timer dari permainan sebelumnya.
     for (final timer in _timers) {
       timer.cancel();
@@ -416,16 +543,6 @@ class GameState extends ChangeNotifier {
 
     result = Result(suspectPoints, motifPoints, evidencePoints, hit, bad);
 
-    final total = result!.total;
-
-    if (total > (best[current.id] ?? -1)) {
-      best[current.id] = total;
-    }
-
-    if (suspectPoints == 40) {
-      solvedIds.add(current.id);
-    }
-
     // Notifikasi global hanya untuk ringkasan dan progres.
     notifyListeners();
 
@@ -438,6 +555,8 @@ class GameState extends ChangeNotifier {
 
   @override
   void dispose() {
+    auth.removeListener(_onAuthChanged);
+    _loadGeneration++;
     for (final timer in _timers) {
       timer.cancel();
     }

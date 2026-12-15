@@ -10,6 +10,7 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../services/auth_service.dart';
 import '../../state/game_state.dart';
+import '../../widgets/investigation_history.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -28,6 +29,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   void initState() {
     super.initState();
     loadProfile();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) game.loadUserProgress();
+    });
   }
 
   Future<void> loadProfile() async {
@@ -267,77 +271,47 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                     const SizedBox(height: 24),
 
-                    Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: AppColors.divider),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Personal Information',
-                                style: AppText.courier(size: 22),
-                              ),
-                              const Divider(),
-                              info(Icons.person_outline, 'Nama detektif', name),
-                              const Divider(),
-                              info(Icons.mail_outline, 'Alamat email', email),
-                              const Divider(),
-                              info(
-                                Icons.badge_outlined,
-                                'Investigator ID',
-                                'MC-${user?['id'] ?? '-'}',
-                              ),
-                              const Divider(),
-                              info(
-                                Icons.calendar_today,
-                                'Bergabung sejak',
-                                joinDate(),
-                              ),
-                            ],
-                          ),
-                        )
-                        .animate(delay: 150.ms)
-                        .fadeIn()
-                        .slideY(begin: .05, end: 0),
-
-                    const SizedBox(height: 24),
-
-                    Container(
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: AppColors.divider),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                'Investigation Record',
-                                style: AppText.courier(size: 22),
-                              ),
-                              const SizedBox(height: 20),
+                    ListenableBuilder(
+                      listenable: game,
+                      builder: (context, _) => Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.divider),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Investigation Record',
+                              style: AppText.courier(size: 22),
+                            ),
+                            const SizedBox(height: 20),
+                            if (game.loadingProgress)
+                              const LinearProgressIndicator(
+                                color: AppColors.orange,
+                              )
+                            else if (game.progressError != null)
+                              TextButton(
+                                onPressed: game.loadUserProgress,
+                                child: Text(game.progressError!),
+                              )
+                            else
                               Row(
                                 children: [
-                                  stat('Selesai', '${game.solvedIds.length}'),
+                                  stat('Selesai', '${game.completedCases}'),
+                                  stat(
+                                    'Terpecahkan',
+                                    '${game.solvedIds.length}',
+                                  ),
                                   stat('Total Skor', '${game.totalScore}'),
                                 ],
                               ),
-                              const SizedBox(height: 16),
-                              Text(
-                                'Statistik sesi permainan lokal.',
-                                style: AppText.inter(
-                                  size: 11,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                        .animate(delay: 250.ms)
-                        .fadeIn()
-                        .slideY(begin: .05, end: 0),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    const InvestigationHistory(),
 
                     const SizedBox(height: 28),
 

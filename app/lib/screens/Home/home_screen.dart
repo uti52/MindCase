@@ -18,6 +18,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   Difficulty? selectedDifficulty;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) game.loadUserProgress();
+    });
+  }
+
   List<CaseFile> get filteredCases {
     if (selectedDifficulty == null) return allCases;
 
@@ -319,6 +327,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(24),
                   children: [
+                    if (game.loadingProgress)
+                      const LinearProgressIndicator(color: AppColors.orange),
+                    if (game.progressError != null)
+                      TextButton(
+                        onPressed: game.loadUserProgress,
+                        child: Text(game.progressError!),
+                      ),
                     Text(
                       'INVESTIGATOR DASHBOARD',
                       style: AppText.inter(size: 11, weight: FontWeight.w700),

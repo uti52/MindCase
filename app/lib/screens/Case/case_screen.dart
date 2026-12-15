@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 
@@ -691,6 +693,7 @@ class _CaseScreenState extends State<CaseScreen> {
     if (confirmed != true || !mounted) return;
 
     if (game.submit()) {
+      unawaited(game.saveInvestigation());
       Navigator.pushReplacementNamed(context, AppRouter.result);
     }
   }
